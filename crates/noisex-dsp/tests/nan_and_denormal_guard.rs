@@ -9,7 +9,8 @@ use noisex_dsp::{
 fn generate_sine_wave(freq_hz: f32, amplitude: f32, num_samples: usize) -> Vec<f32> {
     (0..num_samples)
         .map(|n| {
-            amplitude * (2.0 * PI * freq_hz * (n as f32) / (INTERNAL_DSP_SAMPLE_RATE_HZ as f32)).sin()
+            amplitude
+                * (2.0 * PI * freq_hz * (n as f32) / (INTERNAL_DSP_SAMPLE_RATE_HZ as f32)).sin()
         })
         .collect()
 }
@@ -35,6 +36,9 @@ fn test_dr007_parameter_clamping_denormal_and_nan_protection() {
     let mut eco = EcoDenoiserStage::new();
 
     // Feed NaNs, Infinities, extreme spikes, and subnormals (< 1e-30) across 60s (6,000 frames).
+    // Classical IIR/gate/limiter run all 6,000 frames in every profile; Eco neural stage runs all
+    // 6,000 frames in `--release` and 150 frames in unoptimized debug builds so debug CI stays fast.
+    let eco_frames = if cfg!(debug_assertions) { 150 } else { 6_000 };
     for frame_idx in 0..6_000 {
         let mut frame = [0.0_f32; FRAME_SAMPLES_48K];
         if frame_idx == 0 {
@@ -48,7 +52,11 @@ fn test_dr007_parameter_clamping_denormal_and_nan_protection() {
         }
 
         hpf.process_in_place(&mut frame);
-        let vad = eco.process_frame_48k(&mut frame);
+        let vad = if frame_idx < eco_frames {
+            eco.process_frame_48k(&mut frame)
+        } else {
+            0.0
+        };
         gate.process_in_place(&mut frame);
         limiter.process_in_place(&mut frame);
 
@@ -109,8 +117,12 @@ fn test_us002_vad_noise_gate_hold_release_and_fast_attack() {
     for chunk in buf.chunks_exact_mut(FRAME_SAMPLES_48K) {
         gate.process_slice(chunk);
     }
-    let open_diff = (rms_dbfs(&speech[FRAME_SAMPLES_48K..]) - rms_dbfs(&buf[FRAME_SAMPLES_48K..])).abs();
-    assert!(open_diff < 0.2, "Gate should be fully open on active speech");
+    let open_diff =
+        (rms_dbfs(&speech[FRAME_SAMPLES_48K..]) - rms_dbfs(&buf[FRAME_SAMPLES_48K..])).abs();
+    assert!(
+        open_diff < 0.2,
+        "Gate should be fully open on active speech"
+    );
 
     // 2. Low floor hiss (-55 dBFS, below -40 dBFS threshold):
     // During first 150 ms (15 frames), hold keeps gate open; after 150 ms + 80 ms (23+ frames), >= 20 dB attenuation.

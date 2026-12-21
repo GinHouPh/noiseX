@@ -1,8 +1,23 @@
 #![forbid(unsafe_code)]
 
+pub mod denoiser;
+pub mod filters;
+pub mod metrics;
+
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+
+pub use denoiser::{DenoiserStage, EcoDenoiserStage};
+pub use filters::{
+    sanitize_dsp_params, sanitize_sample, HighPassFilter, SoftLimiter, VadNoiseGate,
+    DENORMAL_FLUSH_THRESHOLD, HARD_PEAK_CEILING_LINEAR,
+};
+pub use metrics::{
+    compute_frame_metrics, dbfs_to_linear, downmix_to_mono, linear_to_dbfs, peak_dbfs, rms_dbfs,
+    SILENCE_FLOOR_DBFS, SILENCE_FLOOR_LINEAR,
+};
 
 /// Canonical internal DSP engine sample rate (`48,000 Hz`).
 pub const INTERNAL_DSP_SAMPLE_RATE_HZ: u32 = 48_000;
@@ -22,7 +37,7 @@ pub enum DenoiserProfile {
     /// Ultra-low CPU pure-Rust RNNoise (`nnnoiseless`), 10 ms frame.
     #[default]
     Eco,
-    /// Maximum stationary and transient isolation (`DeepFilterNet3_ll` via `tract-onnx`).
+    /// Maximum stationary and transient isolation (`DeepFilterNet3` via `tract-onnx`).
     Max,
 }
 
@@ -113,23 +128,23 @@ impl Default for AtomicDspParams {
 }
 
 impl AtomicDspParams {
-    /// Captures a consistent wait-free parameter snapshot at the top of a 10 ms DSP frame.
+    /// Captures a consistent wait-free parameter snapshot sanitized per `DR-007`.
     #[inline]
     pub fn snapshot(&self) -> DspParamsSnapshot {
-        DspParamsSnapshot {
+        sanitize_dsp_params(DspParamsSnapshot {
             profile: if self.profile_is_max.load(Ordering::Relaxed) {
                 DenoiserProfile::Max
             } else {
                 DenoiserProfile::Eco
             },
             bypass: self.bypass.load(Ordering::Relaxed),
-            suppression_strength: self.strength.load().clamp(0.0, 1.0),
+            suppression_strength: self.strength.load(),
             hpf_enabled: self.hpf_enabled.load(Ordering::Relaxed),
-            hpf_cutoff_hz: self.hpf_cutoff_hz.load().clamp(60.0, 120.0),
+            hpf_cutoff_hz: self.hpf_cutoff_hz.load(),
             vad_gate_enabled: self.vad_gate_enabled.load(Ordering::Relaxed),
-            vad_gate_threshold_dbfs: self.vad_gate_threshold_dbfs.load().clamp(-70.0, -20.0),
-            limiter_ceiling_dbfs: self.limiter_ceiling_dbfs.load().clamp(-6.0, -0.1),
-        }
+            vad_gate_threshold_dbfs: self.vad_gate_threshold_dbfs.load(),
+            limiter_ceiling_dbfs: self.limiter_ceiling_dbfs.load(),
+        })
     }
 }
 
@@ -155,42 +170,65 @@ impl Default for AudioMetrics {
     }
 }
 
-/// Zero-allocation 48 kHz neural/spectral denoiser contract (`ADR-003`, `DR-005`).
-pub trait DenoiserStage: Send {
-    /// Processes 480 mono 48 kHz normalized `f32` samples in-place with zero heap allocations.
-    /// Returns voice activity probability in `[0.0, 1.0]`.
-    fn process_frame_48k(&mut self, frame: &mut [f32; FRAME_SAMPLES_48K]) -> f32;
-
-    /// Exact algorithmic lookahead delay in 48 kHz samples for `CR-003` dry alignment.
-    fn latency_samples(&self) -> usize;
-
-    /// Resets recurrent and overlap-add state buffers on stream restart or profile switch.
-    fn reset(&mut self);
-}
-
-/// 48 kHz Hybrid DSP Chain (`80 Hz HPF -> Neural Denoiser + CR-003 -> VAD Gate -> Soft Limiter`).
-/// Full classical and neural stages are populated in `TASK-006` and `TASK-007`.
+/// 48 kHz Hybrid DSP Chain (`80 Hz HPF -> Neural Denoiser -> VAD Gate -> Soft Limiter`).
+/// Full `Max` (`DeepFilterNet3`), `CR-003` wet/dry delay line, and `5 ms` Bypass crossfade land in `TASK-007`.
 pub struct DspChain {
-    params: std::sync::Arc<AtomicDspParams>,
+    params: Arc<AtomicDspParams>,
+    hpf: HighPassFilter,
+    eco: EcoDenoiserStage,
+    gate: VadNoiseGate,
+    limiter: SoftLimiter,
+    raw_in_copy: [f32; FRAME_SAMPLES_48K],
 }
 
 impl DspChain {
     /// Constructs a pre-allocated 48 kHz DSP chain reading from `params`.
-    pub fn new(params: std::sync::Arc<AtomicDspParams>) -> Self {
-        Self { params }
+    pub fn new(params: Arc<AtomicDspParams>) -> Self {
+        let snap = params.snapshot();
+        Self {
+            params,
+            hpf: HighPassFilter::new_48k(snap.hpf_cutoff_hz),
+            eco: EcoDenoiserStage::new(),
+            gate: VadNoiseGate::new_48k(snap.vad_gate_threshold_dbfs),
+            limiter: SoftLimiter::new(snap.limiter_ceiling_dbfs),
+            raw_in_copy: [0.0; FRAME_SAMPLES_48K],
+        }
+    }
+
+    /// Pre-warms thread-local FFT buffers on the audio worker thread before real-time processing (`DR-005`).
+    pub fn warm_up_current_thread(&mut self) {
+        self.eco.warm_up_current_thread();
     }
 
     /// Processes a single 10 ms (`480`-sample) 48 kHz frame in-place (`DR-005`, `DR-007`).
     pub fn process_frame_48k(&mut self, frame: &mut [f32; FRAME_SAMPLES_48K]) -> AudioMetrics {
-        let _snap = self.params.snapshot();
-        for sample in frame.iter_mut() {
-            if !sample.is_finite() || sample.abs() < 1.0e-30 {
-                *sample = 0.0;
-            } else {
-                *sample = sample.clamp(-0.98855, 0.98855);
-            }
+        for (dst, &src) in self.raw_in_copy.iter_mut().zip(frame.iter()) {
+            *dst = sanitize_sample(src);
         }
-        AudioMetrics::default()
+
+        let snap = self.params.snapshot();
+        if snap.bypass {
+            self.limiter.set_ceiling_dbfs(snap.limiter_ceiling_dbfs);
+            self.limiter.process_in_place(frame);
+            return compute_frame_metrics(&self.raw_in_copy, frame, 0.0);
+        }
+
+        if snap.hpf_enabled {
+            self.hpf.set_cutoff_hz(snap.hpf_cutoff_hz);
+            self.hpf.process_in_place(frame);
+        }
+
+        let vad_prob = self.eco.process_frame_48k(frame);
+
+        if snap.vad_gate_enabled {
+            self.gate.set_threshold_dbfs(snap.vad_gate_threshold_dbfs);
+            self.gate.process_in_place(frame);
+        }
+
+        self.limiter.set_ceiling_dbfs(snap.limiter_ceiling_dbfs);
+        self.limiter.process_in_place(frame);
+
+        compute_frame_metrics(&self.raw_in_copy, frame, vad_prob)
     }
 }
 

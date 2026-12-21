@@ -1,5 +1,21 @@
 #![forbid(unsafe_code)]
 
+pub mod config;
+pub mod engine;
+pub mod error;
+pub mod routing;
+pub mod telemetry;
+
+pub use config::{
+    load_config, save_config, AppConfig, ConfigPaths, DspConfig, EndpointRef, MicMonitorStatus,
+    PipelineEndpointConfig, PipelineId, PipelineMode, PipelineStatus, RoutingValidation,
+    RxChannelMode, CURRENT_CONFIG_SCHEMA_VERSION, MAX_CONFIG_FILE_BYTES,
+};
+pub use engine::{EngineController, EngineHandle, MIC_MONITOR_TIMEOUT_SECS};
+pub use error::{EngineError, EngineErrorCode};
+pub use routing::RoutingValidator;
+pub use telemetry::{EngineTelemetrySnapshot, PipelineTelemetry};
+
 /// Returns the canonical crate boundary identifier for workspace DAG verification.
 pub const fn crate_boundary_id() -> &'static str {
     "noisex-core"

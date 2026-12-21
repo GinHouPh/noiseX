@@ -25,12 +25,12 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-21T21:17:38Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-21T21:20:39Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
 | TASK-001 | Bootstrap 5-crate Rust 1.87+ workspace, pinned `Cargo.lock`, lint/license policies, and `AGENTS.md` | done |  |
-| TASK-002 | Add GitHub Actions Windows CI workflow enforcing all 7 quality and budget gates | todo | TASK-001 |
+| TASK-002 | Add GitHub Actions Windows CI workflow enforcing all 7 quality and budget gates | done | TASK-001 |
 | TASK-003 | Implement skeleton vertical path across `AppConfig` TOML, `EngineController`, `MockAudioBackend`, CLI, and app stub | todo | TASK-001 |
 | TASK-004 | Integrate Slice `S-000` walking-skeleton end-to-end smoke test | blocked | TASK-002, TASK-003 |
 | TASK-005 | Create and run Slice `S-000` walking-skeleton reproducible demo script | blocked | TASK-004 |

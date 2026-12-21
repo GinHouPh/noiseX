@@ -1,5 +1,16 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod backend;
+pub mod mmcss;
+pub mod mock;
+
+pub use backend::{
+    detect_virtual_cable_group, AudioBackend, AudioBackendError, AudioEndpointInfo, AudioHostKind,
+    EndpointDirection,
+};
+pub use mmcss::MmcssGuard;
+pub use mock::MockAudioBackend;
+
 /// Returns the canonical crate boundary identifier for workspace DAG verification.
 pub const fn crate_boundary_id() -> &'static str {
     "noisex-audio"

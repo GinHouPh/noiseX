@@ -1,5 +1,16 @@
 #![forbid(unsafe_code)]
 
+pub mod app;
+
+pub use app::MainCompactWindow;
+pub use noisex_audio::{AudioEndpointInfo, AudioHostKind, EndpointDirection};
+pub use noisex_core::{
+    AppConfig, DspConfig, EndpointRef, EngineError, EngineErrorCode, EngineTelemetrySnapshot,
+    MicMonitorStatus, PipelineEndpointConfig, PipelineId, PipelineMode, PipelineStatus,
+    PipelineTelemetry, RoutingValidation, RxChannelMode,
+};
+pub use noisex_dsp::DenoiserProfile;
+
 /// Returns the canonical crate boundary identifier for workspace DAG verification.
 pub const fn crate_boundary_id() -> &'static str {
     "noisex-app"

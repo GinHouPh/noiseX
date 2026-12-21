@@ -1,0 +1,5 @@
+disallowed-types = [
+    { path = "std::net::TcpStream", reason = "DR-006 / NFR-007: noiseX is 100% offline; network sockets are forbidden" },
+    { path = "std::net::TcpListener", reason = "DR-006 / NFR-007: noiseX is 100% offline; network listeners are forbidden" },
+    { path = "std::net::UdpSocket", reason = "DR-006 / NFR-007: noiseX is 100% offline; UDP sockets are forbidden" },
+]

@@ -1,0 +1,20 @@
+[package]
+name = "noisex-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+asio = ["cpal/asio"]
+
+[dependencies]
+cpal.workspace = true
+noisex-dsp.workspace = true
+rtrb.workspace = true
+rubato.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+windows.workspace = true

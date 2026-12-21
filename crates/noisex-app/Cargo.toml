@@ -1,0 +1,29 @@
+[package]
+name = "noisex-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "noiseX"
+path = "src/main.rs"
+
+[lib]
+name = "noisex_app"
+path = "src/lib.rs"
+
+[dependencies]
+eframe.workspace = true
+noisex-audio.workspace = true
+noisex-core.workspace = true
+noisex-dsp.workspace = true
+serde.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+tray-icon.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

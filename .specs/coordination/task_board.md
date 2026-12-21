@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-21T21:36:52Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-21T21:43:47Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -33,19 +33,19 @@ _Generated 2026-12-21T21:36:52Z by specs.sh status --write. Do not edit by hand.
 | TASK-002 | Add GitHub Actions Windows CI workflow enforcing all 7 quality and budget gates | done | TASK-001 |
 | TASK-003 | Implement skeleton vertical path across `AppConfig` TOML, `EngineController`, `MockAudioBackend`, CLI, and app stub | done | TASK-001 |
 | TASK-004 | Integrate Slice `S-000` walking-skeleton end-to-end smoke test | done | TASK-002, TASK-003 |
-| TASK-005 | Create and run Slice `S-000` walking-skeleton reproducible demo script | todo | TASK-004 |
-| TASK-006 | Implement classical 48 kHz voice filters, `CR-001`/`CR-002` metrics, `DR-007` sanitizer, and `Eco` (`nnnoiseless`) denoiser | blocked | TASK-005 |
+| TASK-005 | Create and run Slice `S-000` walking-skeleton reproducible demo script | done | TASK-004 |
+| TASK-006 | Implement classical 48 kHz voice filters, `CR-001`/`CR-002` metrics, `DR-007` sanitizer, and `Eco` (`nnnoiseless`) denoiser | todo | TASK-005 |
 | TASK-007 | Implement `Max` (`DeepFilterNet3_ll` on `tract-onnx 0.23`) denoiser, `CR-003` `DspChain`, Bypass crossfade, and zero-alloc proof | blocked | TASK-006 |
 | TASK-008 | Implement `noisex-cli` (`devices`, streaming `process`, `bench --assert-budgets`) and noisy-speech WAV fixtures | blocked | TASK-007 |
 | TASK-009 | Integrate Slice `S-001` CLI contract, SNR quality, and RTF budget E2E test suite (`FLOW-005`) | blocked | TASK-008 |
 | TASK-010 | Create and run Slice `S-001` WAV denoising & RTF benchmark demo script | blocked | TASK-009 |
-| TASK-011 | Implement `CpalAudioBackend` (`Wasapi` + optional `Asio`), Virtual Audio Cable detector, `MmcssGuard`, and `MockAudioBackend` | blocked | TASK-005 |
+| TASK-011 | Implement `CpalAudioBackend` (`Wasapi` + optional `Asio`), Virtual Audio Cable detector, `MmcssGuard`, and `MockAudioBackend` | todo | TASK-005 |
 | TASK-012 | Implement wait-free `SpscAudioRing` (`rtrb`) and `AdaptiveResampler` (`rubato 5.1` + `CR-004` PI clock-drift controller) | blocked | TASK-011 |
 | TASK-013 | Implement `RoutingValidator` (`DR-001`..`DR-003`), atomic `ConfigStore` (`WF-004`), and 3-way `AudioPipeline` (`TX`/`RX`, `MonoCentered`/`DualStereo`) | blocked | TASK-007, TASK-012 |
 | TASK-014 | Implement `MicMonitorController` (`DR-004`), hot-plug `2 s` reconnect supervisor (`DR-009`), and privacy filesystem guard (`DR-006`) | blocked | TASK-013 |
 | TASK-015 | Integrate Slice `S-002` E2E bidirectional routing, ASIO hybrid, and stereo panning test suite (`FLOW-002`, `FLOW-003`) | blocked | TASK-014 |
 | TASK-016 | Create and run Slice `S-002` multi-backend routing & clock-drift demo script | blocked | TASK-015 |
-| TASK-017 | Implement Studio Dark `DesignTokens`, WCAG accessibility test, `strings.rs`, and all 6 `egui` control panels | blocked | TASK-005 |
+| TASK-017 | Implement Studio Dark `DesignTokens`, WCAG accessibility test, `strings.rs`, and all 6 `egui` control panels | todo | TASK-005 |
 | TASK-018 | Implement `SystemTrayMenu` (`tray-icon`), 0%-GPU hidden tray lifecycle (`NFR-005`), `DR-008` single-instance guard, and live `MainCompactWindow` | blocked | TASK-014, TASK-017 |
 | TASK-019 | Integrate Slice `S-003` onboarding/monitor & tray lifecycle E2E tests (`FLOW-001`, `FLOW-004`) | blocked | TASK-010, TASK-016, TASK-018 |
 | TASK-020 | Author `README.md` VB-Cable quickstart and run Slice `S-003` full MVP release-candidate demo & NFR scorecard | blocked | TASK-019 |

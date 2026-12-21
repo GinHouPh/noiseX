@@ -21,10 +21,10 @@ updated: 2026-12-18 13:15 UTC
 **Planning stage:** P7 — Complete (`baseline/v1` approved at Gate G3)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Standard`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M0 — Walking Skeleton` (`S-000`: `TASK-001`..`TASK-005`)
-**Baseline:** `baseline/v1`
-**Trunk status:** `main` passing `specs.sh check --strict` (`0` failures, `0` warnings)
-**Next recommended action:** Ensure Rust `1.87+` (`rustup`, `x86_64-pc-windows-msvc`) is installed on the Windows host, then execute `TASK-001` (`bash .specs/tools/specs.sh next`).
+**Active milestone:** `M1 — MVP Voice Call Engine (v1.0)` (`S-001`..`S-003`: `TASK-006`..`TASK-020`)
+**Baseline:** `baseline/v1.1`
+**Trunk status:** `main` passing `demo_s000.ps1`, `cargo test --workspace`, `cargo clippy -D warnings`, `cargo deny`, and `specs.sh check --strict` (`0` failures, `0` warnings)
+**Next recommended action:** Execute Milestone `M1` parallel lanes (`TASK-006` in `noisex-dsp`, `TASK-011` in `noisex-audio`, `TASK-017` in `noisex-app`).
 
 ---
 
@@ -38,13 +38,13 @@ updated: 2026-12-18 13:15 UTC
 ## Persistent State
 
 ### What's working (confirmed)
-- **Baseline `baseline/v1` Frozen:** Gates `G1` (Scope), `G2` (Architecture), and `G3` (Baseline) approved (`ADR-001`..`ADR-007`).
-- **Complete Tier 0–5 & Operations Specs:** `specs.sh check --strict` passes with `0` failures and `0` warnings; P7 Critic & Builder Dry Run (`TASK-001`, `TASK-006`) approved.
-- **Ready Task Queue:** `TASK-001` is unblocked (`todo`) in Milestone `M0` (`S-000` Walking Skeleton).
+- **Baseline `baseline/v1.1` Frozen:** Gates `G1` (Scope), `G2` (Architecture), and `G3` (Baseline) approved (`ADR-001`..`ADR-007`, `CR-001`).
+- **Host Toolchain Active:** `rustc 1.100.1` (`x86_64-pc-windows-msvc`) and `cargo-deny 0.22.3` verified.
+- **Milestone `M0` (`S-000` Walking Skeleton) Complete:** `TASK-001`..`TASK-005` merged and verified on `main` via `demo_s000.ps1`.
+- **Ready Task Queue (`M1` Wave 4):** `TASK-006`, `TASK-011`, and `TASK-017` are unblocked (`todo`).
 
 ### What's broken or incomplete
-- Host Windows machine needs `rustup` (`rustc` / `cargo` `1.87+` + MSVC C++ linkers) installed before running `TASK-001` verification and M1 runtime spikes (`SPK-001`..`SPK-003`).
-- Source code implementation begins at `TASK-001`.
+- Milestone `M1` feature slices (`S-001` DSP/CLI, `S-002` WASAPI/ASIO + PI Drift + Pipelines, `S-003` Studio Dark `egui` + System Tray) in progress (`TASK-006`..`TASK-020`).
 
 ### Active constraints
 - Pure Rust engine, DSP, neural inference, resampling, and GUI (`#![forbid(unsafe_code)]` everywhere except audited `noisex-audio::mmcss`).

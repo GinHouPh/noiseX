@@ -13,12 +13,11 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.87"
 license = "MIT OR Apache-2.0"
-authors = ["noiseX Contributors"]
 
 [workspace.dependencies]
-noisex-dsp = { path = "crates/noisex-dsp" }
-noisex-audio = { path = "crates/noisex-audio" }
-noisex-core = { path = "crates/noisex-core" }
+noisex-dsp = { path = "crates/noisex-dsp", version = "0.1.0" }
+noisex-audio = { path = "crates/noisex-audio", version = "0.1.0" }
+noisex-core = { path = "crates/noisex-core", version = "0.1.0" }
 biquad = "0.6"
 nnnoiseless = { version = "0.5.2", default-features = false }
 tract-onnx = "0.23.11"

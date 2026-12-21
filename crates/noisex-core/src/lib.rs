@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+/// Returns the canonical crate boundary identifier for workspace DAG verification.
+pub const fn crate_boundary_id() -> &'static str {
+    "noisex-core"
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

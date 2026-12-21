@@ -9,7 +9,7 @@
 5. **`rtrb`** (`MIT OR Apache-2.0`, Copyright (c) Matthias Geier).
 6. **`rubato` & `realfft`** (`MIT OR Apache-2.0` / `MIT`, Copyright (c) Henrik Enquist).
 7. **`biquad`** (`MIT OR Apache-2.0`, Copyright (c) Emil Fresk).
-8. **`eframe` / `egui`** (`MIT OR Apache-2.0`, Copyright (c) Emil Ernerfeldt).
+8. **`eframe` / `egui` & `epaint_default_fonts`** (`MIT OR Apache-2.0`, Copyright (c) Emil Ernerfeldt; embedded UI fonts licensed under `OFL-1.1` SIL Open Font License 1.1 and `Ubuntu-font-1.0` Ubuntu Font Licence 1.0).
 9. **`tray-icon`** (`MIT OR Apache-2.0`, Copyright (c) Tauri Programme within The Commons Conservancy).
 10. **`windows` (`windows-rs`)** (`MIT OR Apache-2.0`, Copyright (c) Microsoft Corporation).
 11. **`hound`** (`Apache-2.0`, Copyright (c) Ruud van Asseldonk).

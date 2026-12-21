@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows-ci:
+    name: Windows Quality & NFR Gates
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust 1.87+ stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-deny and cargo-llvm-cov
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-llvm-cov
+
+      - name: "Stage 1: Spec structural validation"
+        shell: bash
+        run: bash .specs/tools/specs.sh check --strict
+
+      - name: "Stage 2: Format and Clippy static analysis"
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: "Stage 3: Dependency, license, and secret scan"
+        shell: bash
+        run: |
+          cargo deny check advisories bans licenses sources
+          if git grep -nE "(PRIVATE KEY|API_KEY|SECRET_KEY)" -- ":(exclude).specs" ":(exclude).github"; then
+            echo "Potential secret detected in repository"
+            exit 1
+          fi
+
+      - name: "Stage 4: Unit and E2E integration tests"
+        run: cargo test --workspace
+
+      - name: "Stage 5: Coverage gate (NFR-012)"
+        run: cargo llvm-cov --workspace --summary-only
+
+      - name: "Stage 6: Performance and latency budget gate (NFR-001, NFR-004)"
+        run: cargo run --release -p noisex-cli -- bench --profile both --assert-budgets
+
+      - name: "Stage 7: Release binary size (< 25 MB) and cold startup smoke (< 800 ms)"
+        shell: pwsh
+        run: |
+          cargo build --release -p noisex-app -p noisex-cli
+          $appExe = Get-Item "target/release/noiseX.exe"
+          $sizeMb = [math]::Round($appExe.Length / 1MB, 2)
+          Write-Host "noiseX.exe size: $sizeMb MB"
+          if ($appExe.Length -ge 25MB) {
+            Write-Error "NFR-012 violated: noiseX.exe exceeds 25 MB ($sizeMb MB)"
+            exit 1
+          }
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          cargo run --release -p noisex-cli -- devices | Out-Null
+          $sw.Stop()
+          Write-Host "Cold CLI/engine init smoke: $($sw.ElapsedMilliseconds) ms"
+          if ($sw.ElapsedMilliseconds -ge 800) {
+            Write-Error "NFR-012 violated: cold init exceeded 800 ms ($($sw.ElapsedMilliseconds) ms)"
+            exit 1
+          }

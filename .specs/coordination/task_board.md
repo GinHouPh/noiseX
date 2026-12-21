@@ -25,15 +25,15 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-21T21:34:27Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-21T21:36:52Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
 | TASK-001 | Bootstrap 5-crate Rust 1.87+ workspace, pinned `Cargo.lock`, lint/license policies, and `AGENTS.md` | done |  |
 | TASK-002 | Add GitHub Actions Windows CI workflow enforcing all 7 quality and budget gates | done | TASK-001 |
 | TASK-003 | Implement skeleton vertical path across `AppConfig` TOML, `EngineController`, `MockAudioBackend`, CLI, and app stub | done | TASK-001 |
-| TASK-004 | Integrate Slice `S-000` walking-skeleton end-to-end smoke test | todo | TASK-002, TASK-003 |
-| TASK-005 | Create and run Slice `S-000` walking-skeleton reproducible demo script | blocked | TASK-004 |
+| TASK-004 | Integrate Slice `S-000` walking-skeleton end-to-end smoke test | done | TASK-002, TASK-003 |
+| TASK-005 | Create and run Slice `S-000` walking-skeleton reproducible demo script | todo | TASK-004 |
 | TASK-006 | Implement classical 48 kHz voice filters, `CR-001`/`CR-002` metrics, `DR-007` sanitizer, and `Eco` (`nnnoiseless`) denoiser | blocked | TASK-005 |
 | TASK-007 | Implement `Max` (`DeepFilterNet3_ll` on `tract-onnx 0.23`) denoiser, `CR-003` `DspChain`, Bypass crossfade, and zero-alloc proof | blocked | TASK-006 |
 | TASK-008 | Implement `noisex-cli` (`devices`, streaming `process`, `bench --assert-budgets`) and noisy-speech WAV fixtures | blocked | TASK-007 |

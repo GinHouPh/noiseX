@@ -13,11 +13,13 @@ updated: 2026-12-18
 
 ---
 
-## 1. What is delivered (MVP `v1.0` target)
+## 1. What is delivered (`v1.0.0`, shipped at Gate G4 2026-12-22)
 
 - **Product:** `noiseX` (`noiseX.exe` Windows desktop tray & `egui` engine + `noisex-cli.exe` offline WAV & benchmark CLI).
-- **Goal & scorecard:** `.specs/operations/release_plan.md` §6 (`OBJ-001`..`OBJ-005`).
-- **Baseline tag:** `baseline/v1` (to be tagged at Gate G3 approval).
+- **Version:** `v1.0.0` (git tag on `main`, Gate G4 approval `ADR-009`).
+- **Goal & scorecard:** `.specs/operations/release_plan.md` §6 (`OBJ-001`..`OBJ-005`) — all MET with measured values in `state/completed/TASK-020.md` / `MILESTONE-M1.md` (Eco 23 ms/26.7 dB, Max 33 ms/36.7 dB, `noiseX.exe` 13.8 MB).
+- **Baseline tags:** `baseline/v1` (G3), `baseline/v1.1` (`CR-001`), `baseline/v1.2` (`CR-002`); release tag `v1.0.0` (G4).
+- **Deferred:** live VB-Cable UAT (UAT-01..05) waived at G4 as owner-accepted risk — perform post-release dogfooding.
 
 ## 2. How to build and run
 

@@ -207,3 +207,27 @@ updated: 2026-12-18
 **Requirements/NFRs driving it:** `DR-005`, `NFR-001`, `NFR-003`, `NFR-004`, `NFR-006`, `NFR-012`, `US-001`
 **Affects:** `crates/noisex-dsp` · `Cargo.toml` · `execution/spikes.md` · `execution/tasks.md` (`TASK-007`) · `implementation/infrastructure.md`
 **Revisit if:** A zero-allocation pre-planned arena neural compiler crate matures in Pure Rust for larger custom models in R2+.
+
+---
+
+## ADR-009: Gate G4 Release Approval (`v1.0.0`) — Milestone M1 Shipment
+**Date:** 2026-12-22
+**Status:** accepted
+**Decided by:** Human Project Owner
+**Proposed in:** Gate G4 (`release_plan.md` §6 scorecard review)
+**Reviewers:** Human Project Owner, Builder/Verifier `gm-20261218-132000`
+
+**Context:** All 20 tasks (`TASK-001`..`TASK-020`) finished and integrated on `main`; `demo_s003.ps1` passed the full MVP scorecard (`OBJ-001` Eco 23 ms / Max 33 ms; `OBJ-002` ±150 ppm soaks 0 XRuns; `OBJ-003` Eco 26.7 dB / Max 36.7 dB; `OBJ-004` RTF 0.019/0.020, `noiseX.exe` 13.8 MB; `OBJ-005` loop guards + 1-click Test Mic). This host has no VB-Cable installed (0 virtual cables), so live-call UAT (`release_plan.md` §2, UAT-01..05) was not performed; routing/streaming behavior is proven by `MockAudioBackend` FLOW-001..FLOW-005 E2E suites.
+
+**Options considered:**
+- A. Approve Gate G4, tag `v1.0.0`, and waive live VB-Cable UAT as owner-accepted risk (defer live-call UAT to post-release dogfooding).
+- B. Hold release until live VB-Cable UAT is performed on a suitably equipped host.
+
+**Decision:** Option A — Human Project Owner approved Gate G4 and directed tagging `v1.0.0` on 2026-12-22.
+
+**Consequences:** `v1.0.0` ships with automated evidence for all Must stories/NFRs; live VB-Cable UAT (UAT-01..05) remains an open post-release verification item tracked in `release_plan.md` §2 (marked waived at G4, not performed). Milestone M2 (`R2 v1.1`: global hotkeys, auto-launch/signed installer) is scheduled after `v1.0.0`.
+
+**Reversibility:** reversible via a follow-up release (`v1.0.1`) or `state/change_requests.md`
+**Requirements/NFRs driving it:** `OBJ-001`..`OBJ-005`, `NFR-001`..`NFR-012`, `US-001`..`US-010`
+**Affects:** `operations/release_plan.md` · `operations/handoff.md` · `state/current_state.md` · git tag `v1.0.0`
+**Revisit if:** Post-release live VB-Cable UAT reveals a routing/audio defect, or M2 planning (`S-004`/`S-005`) begins.

@@ -17,21 +17,21 @@ updated: 2026-12-18 13:15 UTC
 
 ## Quick Context
 
-**Phase:** `building`  <!-- planning | building | releasing | maintaining -->
+**Phase:** `maintaining`  <!-- planning | building | releasing | maintaining -->
 **Planning stage:** P7 — Complete (`baseline/v1` approved at Gate G3)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Standard`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M1 — MVP Voice Call Engine (v1.0)` (`S-001`..`S-003`: `TASK-006`..`TASK-020`)
-**Baseline:** `baseline/v1.1`
-**Trunk status:** `main` passing `demo_s000.ps1`, `cargo test --workspace`, `cargo clippy -D warnings`, `cargo deny`, and `specs.sh check --strict` (`0` failures, `0` warnings)
-**Next recommended action:** Execute Milestone `M1` parallel lanes (`TASK-006` in `noisex-dsp`, `TASK-011` in `noisex-audio`, `TASK-017` in `noisex-app`).
+**Active milestone:** `M1 — MVP Voice Call Engine (v1.0)` complete & shipped as `v1.0.0` at Gate G4 (2026-12-22); next planned work is Milestone `M2` / R2 (`S-004`..`S-005`)
+**Baseline:** `baseline/v1.2`
+**Trunk status:** `main` at `v1.0.0` passing `demo_s003.ps1`, `cargo test --workspace`, `cargo clippy -D warnings`, `cargo deny`, and `specs.sh check --strict` (`0` failures, `0` warnings)
+**Next recommended action:** Post-release live VB-Cable UAT (UAT-01..05, waived at G4) on a host with VB-Cable installed; then plan Milestone `M2` (R2 v1.1).
 
 ---
 
 ## Open Gates & Pending Decisions
 
 <!-- One line per item. Remove when decided. Format: G# | question | recommended default | asked at -->
-*(none — Gates G1, G2, and G3 approved; next human gate is Gate G4 Release after Milestone M1)*
+*(none — Gates G1, G2, G3 approved; Gate G4 Release approved by Human Project Owner 2026-12-22, `ADR-009`, `v1.0.0` tagged; live VB-Cable UAT waived at G4 as owner-accepted risk)*
 
 ---
 
@@ -41,7 +41,7 @@ updated: 2026-12-18 13:15 UTC
 - **Baseline `baseline/v1.1` Frozen:** Gates `G1` (Scope), `G2` (Architecture), and `G3` (Baseline) approved (`ADR-001`..`ADR-007`, `CR-001`).
 - **Host Toolchain Active:** `rustc 1.100.1` (`x86_64-pc-windows-msvc`) and `cargo-deny 0.22.3` verified.
 - **Milestone `M0` (`S-000` Walking Skeleton) Complete:** `TASK-001`..`TASK-005` merged and verified on `main` via `demo_s000.ps1`.
-- **Ready Task Queue (`M1` Wave 4):** `TASK-006`, `TASK-011`, and `TASK-017` are unblocked (`todo`).
+- **Milestone `M1` (`S-001`..`S-003`) Complete & Shipped:** `TASK-006`..`TASK-020` merged; `demo_s003.ps1` full MVP scorecard PASSED; Gate G4 approved (`ADR-009`), `v1.0.0` tagged 2026-12-22.
 
 ### What's broken or incomplete
 - Milestone `M1` feature slices (`S-001` DSP/CLI, `S-002` WASAPI/ASIO + PI Drift + Pipelines, `S-003` Studio Dark `egui` + System Tray) in progress (`TASK-006`..`TASK-020`).

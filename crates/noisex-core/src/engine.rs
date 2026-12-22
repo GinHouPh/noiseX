@@ -1,4 +1,5 @@
 use core::sync::atomic::Ordering;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -11,6 +12,7 @@ use crate::config::{
     PipelineEndpointConfig, PipelineId, PipelineMode, PipelineStatus, RxChannelMode,
 };
 use crate::error::{EngineError, EngineErrorCode};
+use crate::pipeline::{AudioPipeline, AudioPipelineHandle};
 use crate::routing::RoutingValidator;
 use crate::telemetry::EngineTelemetrySnapshot;
 
@@ -23,6 +25,7 @@ struct ControllerState {
     endpoints: Vec<AudioEndpointInfo>,
     telemetry: EngineTelemetrySnapshot,
     ui_visible: bool,
+    pipelines: HashMap<PipelineId, AudioPipelineHandle>,
 }
 
 /// Orchestrator managing dual-pipeline lifecycles, `RoutingValidator`, `MicMonitor`, and `ConfigStore`.
@@ -59,6 +62,7 @@ impl EngineController {
             endpoints,
             telemetry,
             ui_visible: true,
+            pipelines: HashMap::new(),
         };
 
         EngineHandle {
@@ -95,7 +99,7 @@ impl EngineHandle {
         Ok(fresh)
     }
 
-    /// Validates topology (`DR-001`..`DR-003`) and transitions active pipeline(s) to `Running` (`US-003`, `US-006`).
+    /// Validates topology (`DR-001`..`DR-003`) and starts real `AudioPipeline` workers (`US-003`, `US-006`).
     pub fn start_engine(&self) -> Result<(), EngineError> {
         let mut guard = self.lock_state()?;
         let mon_ref = (guard.telemetry.mic_monitor_status == MicMonitorStatus::Active)
@@ -103,33 +107,46 @@ impl EngineHandle {
             .flatten();
         RoutingValidator::validate(&guard.config, mon_ref, &guard.endpoints)?;
 
-        let tx_active = matches!(
-            guard.config.pipeline_mode,
-            PipelineMode::OutboundOnly | PipelineMode::Bidirectional
-        );
-        let rx_active = matches!(
-            guard.config.pipeline_mode,
-            PipelineMode::InboundOnly | PipelineMode::Bidirectional
-        );
-
         self.dsp_atomics.bypass.store(false, Ordering::Relaxed);
+        let desired = desired_pipeline_ids(guard.config.pipeline_mode);
 
-        guard.telemetry.outbound_tx.status = if tx_active {
-            PipelineStatus::Running
-        } else {
-            PipelineStatus::Stopped
-        };
-        guard.telemetry.inbound_rx.status = if rx_active {
-            PipelineStatus::Running
-        } else {
-            PipelineStatus::Stopped
-        };
+        for pid in desired {
+            if guard.pipelines.contains_key(&pid) {
+                continue;
+            }
+            match self.spawn_pipeline_locked(&mut guard, pid) {
+                Ok(()) => {}
+                Err(err) => {
+                    // Roll back any pipeline started by this call (DR-009 fault containment keeps siblings clean).
+                    Self::stop_all_pipelines(&mut guard);
+                    match pid {
+                        PipelineId::OutboundTx => {
+                            guard.telemetry.outbound_tx.status = PipelineStatus::Error
+                        }
+                        PipelineId::InboundRx => {
+                            guard.telemetry.inbound_rx.status = PipelineStatus::Error
+                        }
+                    }
+                    Self::recompute_validation(&mut guard);
+                    return Err(err);
+                }
+            }
+        }
+
+        Self::refresh_stored_statuses(&mut guard, &self.dsp_atomics);
         Self::recompute_validation(&mut guard);
         Ok(())
     }
 
-    /// Stops all active pipelines cleanly (`WF-001`).
+    /// Stops all active pipelines cleanly (`WF-001`), joining MMCSS workers and closing OS streams.
     pub fn stop_engine(&self) -> Result<(), EngineError> {
+        let mut handles: Vec<AudioPipelineHandle> = {
+            let mut guard = self.lock_state()?;
+            guard.pipelines.drain().map(|(_, h)| h).collect()
+        };
+        for handle in handles.drain(..) {
+            handle.stop();
+        }
         let mut guard = self.lock_state()?;
         guard.telemetry.outbound_tx.status = PipelineStatus::Stopped;
         guard.telemetry.inbound_rx.status = PipelineStatus::Stopped;
@@ -141,47 +158,33 @@ impl EngineHandle {
     /// Switches `PipelineMode` (`OutboundOnly` | `InboundOnly` | `Bidirectional`), enforcing `WF-003`.
     pub fn set_pipeline_mode(&self, mode: PipelineMode) -> Result<(), EngineError> {
         let mut guard = self.lock_state()?;
-        let any_running = is_pipeline_live(guard.telemetry.outbound_tx.status)
-            || is_pipeline_live(guard.telemetry.inbound_rx.status);
+        let any_running = !guard.pipelines.is_empty();
 
         let mut candidate = guard.config.clone();
         candidate.pipeline_mode = mode;
 
         if any_running {
             RoutingValidator::validate(&candidate, None, &guard.endpoints)?;
-            let tx_active = matches!(
-                mode,
-                PipelineMode::OutboundOnly | PipelineMode::Bidirectional
-            );
-            let rx_active = matches!(
-                mode,
-                PipelineMode::InboundOnly | PipelineMode::Bidirectional
-            );
-            let bypassed = self.dsp_atomics.bypass.load(Ordering::Relaxed);
-            let live_state = if bypassed {
-                PipelineStatus::Bypassed
-            } else {
-                PipelineStatus::Running
-            };
-            guard.telemetry.outbound_tx.status = if tx_active {
-                live_state
-            } else {
-                PipelineStatus::Stopped
-            };
-            guard.telemetry.inbound_rx.status = if rx_active {
-                live_state
-            } else {
-                PipelineStatus::Stopped
-            };
+            guard.config = candidate;
+            let desired = desired_pipeline_ids(mode);
+            Self::stop_undesired_pipelines(&mut guard, &desired);
+            for pid in desired {
+                if !guard.pipelines.contains_key(&pid) {
+                    self.spawn_pipeline_locked(&mut guard, pid)?;
+                }
+            }
+            Self::refresh_stored_statuses(&mut guard, &self.dsp_atomics);
+        } else {
+            guard.config = candidate;
         }
 
-        guard.config = candidate;
         Self::recompute_validation(&mut guard);
         let _ = save_config(&guard.config_path, &guard.config);
         Ok(())
     }
 
     /// Updates input/output `EndpointRef` bindings for `pipeline_id` (`US-003`, `US-005`).
+    /// If that pipeline is currently live, it is restarted hot with the new endpoints (`WF-003`).
     pub fn set_pipeline_endpoints(
         &self,
         pipeline_id: PipelineId,
@@ -191,11 +194,31 @@ impl EngineHandle {
             endpoints.preferred_buffer_frames = Some(frames.clamp(64, 2048));
         }
         let mut guard = self.lock_state()?;
-        match pipeline_id {
-            PipelineId::OutboundTx => guard.config.outbound_tx = endpoints,
-            PipelineId::InboundRx => guard.config.inbound_rx = endpoints,
+        let was_live = guard.pipelines.contains_key(&pipeline_id);
+
+        if was_live {
+            let mut candidate = guard.config.clone();
+            match pipeline_id {
+                PipelineId::OutboundTx => candidate.outbound_tx = endpoints.clone(),
+                PipelineId::InboundRx => candidate.inbound_rx = endpoints.clone(),
+            }
+            candidate.sanitize_in_place();
+            RoutingValidator::validate(&candidate, None, &guard.endpoints)?;
+            guard.config = candidate;
+
+            if let Some(old) = guard.pipelines.remove(&pipeline_id) {
+                old.stop();
+            }
+            self.spawn_pipeline_locked(&mut guard, pipeline_id)?;
+        } else {
+            match pipeline_id {
+                PipelineId::OutboundTx => guard.config.outbound_tx = endpoints,
+                PipelineId::InboundRx => guard.config.inbound_rx = endpoints,
+            }
+            guard.config.sanitize_in_place();
         }
-        guard.config.sanitize_in_place();
+
+        Self::refresh_stored_statuses(&mut guard, &self.dsp_atomics);
         Self::recompute_validation(&mut guard);
         let _ = save_config(&guard.config_path, &guard.config);
         Ok(())
@@ -334,10 +357,23 @@ impl EngineHandle {
 
     /// Returns a snapshot of live engine telemetry (`contracts/api_contracts.md`).
     pub fn read_telemetry_snapshot(&self) -> EngineTelemetrySnapshot {
-        self.state
-            .lock()
-            .map(|s| s.telemetry.clone())
-            .unwrap_or_default()
+        let guard = match self.state.lock() {
+            Ok(g) => g,
+            Err(_) => return EngineTelemetrySnapshot::default(),
+        };
+        let mut snap = guard.telemetry.clone();
+        let bypassed = self.dsp_atomics.bypass.load(Ordering::Relaxed);
+        for (pid, handle) in &guard.pipelines {
+            let mut live = handle.telemetry().snapshot(*pid);
+            if bypassed && live.status == PipelineStatus::Running {
+                live.status = PipelineStatus::Bypassed;
+            }
+            match pid {
+                PipelineId::OutboundTx => snap.outbound_tx = live,
+                PipelineId::InboundRx => snap.inbound_rx = live,
+            }
+        }
+        snap
     }
 
     /// Returns the current `AppConfig` (`contracts/api_contracts.md`).
@@ -351,6 +387,73 @@ impl EngineHandle {
     /// Exposes shared wait-free `AtomicDspParams` for DSP workers.
     pub fn dsp_atomics(&self) -> Arc<AtomicDspParams> {
         Arc::clone(&self.dsp_atomics)
+    }
+
+    fn spawn_pipeline_locked(
+        &self,
+        guard: &mut ControllerState,
+        pipeline_id: PipelineId,
+    ) -> Result<(), EngineError> {
+        let pair = match pipeline_id {
+            PipelineId::OutboundTx => guard.config.outbound_tx.clone(),
+            PipelineId::InboundRx => guard.config.inbound_rx.clone(),
+        };
+        let handle = AudioPipeline::start(
+            Arc::clone(&self.backend),
+            pipeline_id,
+            &pair,
+            &guard.endpoints,
+            Arc::clone(&self.dsp_atomics),
+            guard.config.rx_channel_mode,
+        )?;
+        guard.pipelines.insert(pipeline_id, handle);
+        Ok(())
+    }
+
+    fn stop_all_pipelines(guard: &mut ControllerState) {
+        let handles: Vec<AudioPipelineHandle> = guard.pipelines.drain().map(|(_, h)| h).collect();
+        for handle in handles {
+            handle.stop();
+        }
+    }
+
+    fn stop_undesired_pipelines(guard: &mut ControllerState, desired: &[PipelineId]) {
+        let undesired: Vec<PipelineId> = guard
+            .pipelines
+            .keys()
+            .filter(|id| !desired.contains(id))
+            .copied()
+            .collect();
+        for pid in undesired {
+            if let Some(handle) = guard.pipelines.remove(&pid) {
+                handle.stop();
+            }
+        }
+    }
+
+    fn refresh_stored_statuses(state: &mut ControllerState, atomics: &AtomicDspParams) {
+        let bypassed = atomics.bypass.load(Ordering::Relaxed);
+        let live_state = if bypassed {
+            PipelineStatus::Bypassed
+        } else {
+            PipelineStatus::Running
+        };
+        state.telemetry.outbound_tx.status =
+            if state.pipelines.contains_key(&PipelineId::OutboundTx) {
+                live_state
+            } else if state.telemetry.outbound_tx.status != PipelineStatus::Error {
+                PipelineStatus::Stopped
+            } else {
+                state.telemetry.outbound_tx.status
+            };
+        state.telemetry.inbound_rx.status = if state.pipelines.contains_key(&PipelineId::InboundRx)
+        {
+            live_state
+        } else if state.telemetry.inbound_rx.status != PipelineStatus::Error {
+            PipelineStatus::Stopped
+        } else {
+            state.telemetry.inbound_rx.status
+        };
     }
 
     fn lock_state(&self) -> Result<std::sync::MutexGuard<'_, ControllerState>, EngineError> {
@@ -373,6 +476,14 @@ impl EngineHandle {
 
 const fn is_pipeline_live(status: PipelineStatus) -> bool {
     matches!(status, PipelineStatus::Running | PipelineStatus::Bypassed)
+}
+
+fn desired_pipeline_ids(mode: PipelineMode) -> Vec<PipelineId> {
+    match mode {
+        PipelineMode::OutboundOnly => vec![PipelineId::OutboundTx],
+        PipelineMode::InboundOnly => vec![PipelineId::InboundRx],
+        PipelineMode::Bidirectional => vec![PipelineId::OutboundTx, PipelineId::InboundRx],
+    }
 }
 
 fn sync_dsp_atomics(atomics: &AtomicDspParams, dsp: &DspConfig) {

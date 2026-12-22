@@ -52,6 +52,10 @@ impl RoutingValidator {
             if let Some(g) = in_group {
                 active_capture_cable_groups.push(g);
             }
+            // TX output cable is captured by the call application, so Mic Monitor must not render into it either.
+            if let Some(g) = out_group.clone() {
+                active_capture_cable_groups.push(g);
+            }
             tx_out_group = out_group;
         }
 

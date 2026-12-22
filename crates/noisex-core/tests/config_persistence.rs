@@ -68,7 +68,10 @@ limiter_ceiling_dbfs = 3.0
     .expect("write raw toml");
 
     let (cfg, err) = load_config(&path);
-    assert!(err.is_none(), "out-of-range values clamp in place, not corruption: {err:?}");
+    assert!(
+        err.is_none(),
+        "out-of-range values clamp in place, not corruption: {err:?}"
+    );
     assert!(
         (cfg.dsp.suppression_strength - 0.85).abs() < 1e-6,
         "NaN strength must fall back to 0.85 (DR-007)"

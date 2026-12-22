@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
-use noisex_app::{theme, MainCompactWindow, SingleInstanceGuard};
+use noisex_app::{startup, theme, MainCompactWindow, SingleInstanceGuard};
 use noisex_audio::{AudioBackend, CpalAudioBackend, MockAudioBackend};
 use noisex_core::{ConfigPaths, EngineController};
 use tracing_subscriber::EnvFilter;
@@ -29,6 +29,8 @@ fn init_logging() -> Option<tracing_appender::non_blocking::WorkerGuard> {
 
 fn main() -> eframe::Result {
     let _log_guard = init_logging();
+    let args: Vec<String> = std::env::args().collect();
+    let minimized = startup::parse_minimized_arg(&args);
 
     let cfg_path = ConfigPaths::resolve_config_path();
     let guard_dir: PathBuf = cfg_path
@@ -38,7 +40,12 @@ fn main() -> eframe::Result {
         Ok(guard) => guard,
         Err(_) => {
             // DR-008: second launch signals the running instance and exits cleanly.
-            SingleInstanceGuard::wake_existing(&guard_dir);
+            // A --minimized second launch must not unhide the window (US-012).
+            if minimized {
+                SingleInstanceGuard::wake_existing_minimized(&guard_dir);
+            } else {
+                SingleInstanceGuard::wake_existing(&guard_dir);
+            }
             return Ok(());
         }
     };
@@ -50,6 +57,15 @@ fn main() -> eframe::Result {
             Box::new(CpalAudioBackend::new())
         };
     let engine = EngineController::spawn(backend, cfg_path);
+
+    // US-012 self-heal: re-register a missing/stale login-launch Run value.
+    if engine.current_config().launch_at_login {
+        if let Ok(exe) = std::env::current_exe() {
+            if !startup::ensure_login_launch_registration(&exe) {
+                tracing::warn!("login auto-launch registration could not be healed");
+            }
+        }
+    }
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -66,6 +82,11 @@ fn main() -> eframe::Result {
             theme::apply_studio_dark_theme(&cc.egui_ctx);
             let mut window = MainCompactWindow::new(engine);
             window.set_instance_guard(instance_guard);
+            window.apply_launch_args(minimized);
+            if minimized {
+                cc.egui_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            }
             Ok(Box::new(window))
         }),
     )

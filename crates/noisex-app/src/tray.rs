@@ -9,6 +9,7 @@ pub enum TrayAction {
     None,
     Open,
     ToggleBypass,
+    ToggleTxMute,
     StartStop,
     Quit,
 }
@@ -106,6 +107,7 @@ pub struct SystemTrayMenu {
     tray: Option<TrayIcon>,
     status_item: Option<MenuItem>,
     bypass_item: Option<CheckMenuItem>,
+    mute_item: Option<CheckMenuItem>,
     current_state: TrayVisualState,
 }
 
@@ -117,6 +119,7 @@ impl SystemTrayMenu {
         let status_item = MenuItem::with_id("status", "Status: Stopped", false, None);
         let bypass_item =
             CheckMenuItem::with_id("bypass", "Bypass Noise Cancellation", true, false, None);
+        let mute_item = CheckMenuItem::with_id("txmute", "Mute TX", true, false, None);
         let startstop_item = MenuItem::with_id("startstop", "Start / Stop Engine", true, None);
         let quit_item = MenuItem::with_id("quit", "Quit noiseX", true, None);
 
@@ -124,6 +127,7 @@ impl SystemTrayMenu {
         let _ = menu.append(&status_item);
         let _ = menu.append(&PredefinedMenuItem::separator());
         let _ = menu.append(&bypass_item);
+        let _ = menu.append(&mute_item);
         let _ = menu.append(&startstop_item);
         let _ = menu.append(&PredefinedMenuItem::separator());
         let _ = menu.append(&quit_item);
@@ -139,6 +143,7 @@ impl SystemTrayMenu {
             tray,
             status_item: Some(status_item),
             bypass_item: Some(bypass_item),
+            mute_item: Some(mute_item),
             current_state: TrayVisualState::Stopped,
         }
     }
@@ -161,6 +166,13 @@ impl SystemTrayMenu {
         }
     }
 
+    /// Syncs the `Mute TX` checkmark with engine mute state (`DR-010`).
+    pub fn set_tx_muted(&self, muted: bool) {
+        if let Some(item) = &self.mute_item {
+            item.set_checked(muted);
+        }
+    }
+
     /// Returns current visual state.
     pub const fn state(&self) -> TrayVisualState {
         self.current_state
@@ -177,6 +189,7 @@ impl SystemTrayMenu {
             let action = match event.id().as_ref() {
                 "open" => TrayAction::Open,
                 "bypass" => TrayAction::ToggleBypass,
+                "txmute" => TrayAction::ToggleTxMute,
                 "startstop" => TrayAction::StartStop,
                 "quit" => TrayAction::Quit,
                 _ => TrayAction::None,

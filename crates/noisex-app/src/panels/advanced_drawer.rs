@@ -6,10 +6,17 @@ use noisex_core::{
 };
 
 /// Local Advanced Drawer UI state (host selections per pipeline).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct AdvancedUiState {
     pub tx_host: AudioHostKind,
     pub rx_host: AudioHostKind,
+    /// Draft hotkey-binding texts (seeded from persisted config on first draw).
+    pub hotkey_bypass_text: String,
+    pub hotkey_mute_text: String,
+    /// Set when a hotkey text field loses focus after edits; the window then
+    /// re-registers + persists via `apply_hotkey_bindings_from_draft`.
+    pub hotkey_dirty: bool,
+    hotkey_text_init: bool,
 }
 
 impl Default for AdvancedUiState {
@@ -17,6 +24,10 @@ impl Default for AdvancedUiState {
         Self {
             tx_host: AudioHostKind::Wasapi,
             rx_host: AudioHostKind::Wasapi,
+            hotkey_bypass_text: String::new(),
+            hotkey_mute_text: String::new(),
+            hotkey_dirty: false,
+            hotkey_text_init: false,
         }
     }
 }
@@ -261,6 +272,70 @@ pub fn draw(
                 .inner;
             if first_err.is_none() {
                 first_err = monitor_err;
+            }
+
+            // Keyboard shortcuts (US-011): draft texts seeded once from persisted
+            // config; focus-loss marks dirty and the window re-registers + persists.
+            if !state.hotkey_text_init {
+                state.hotkey_bypass_text.clone_from(&config.hotkey_bypass);
+                state.hotkey_mute_text.clone_from(&config.hotkey_tx_mute);
+                state.hotkey_text_init = true;
+            }
+            ui.label("Keyboard Shortcuts:");
+            ui.horizontal(|ui| {
+                ui.label("Bypass:");
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut state.hotkey_bypass_text)
+                        .desired_width(140.0)
+                        .hint_text("Ctrl+Alt+B"),
+                );
+                if resp.lost_focus() && resp.changed() {
+                    config.hotkey_bypass = state.hotkey_bypass_text.clone();
+                    state.hotkey_dirty = true;
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("TX Mute:");
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut state.hotkey_mute_text)
+                        .desired_width(140.0)
+                        .hint_text("Ctrl+Alt+M"),
+                );
+                if resp.lost_focus() && resp.changed() {
+                    config.hotkey_tx_mute = state.hotkey_mute_text.clone();
+                    state.hotkey_dirty = true;
+                }
+            });
+            ui.label(RichText::new("Press Enter or click away to apply. Empty = unbound.").small());
+
+            // Start with Windows (US-012, DR-011): HKCU Run toggle, persisted via engine.
+            let mut launch_at_login = config.launch_at_login;
+            if ui
+                .checkbox(
+                    &mut launch_at_login,
+                    "Start with Windows (minimized to tray)",
+                )
+                .changed()
+            {
+                let exe = std::env::current_exe().unwrap_or_default();
+                let reg_result = crate::startup::set_launch_at_login(launch_at_login, &exe);
+                let persist_result = reg_result.and_then(|()| {
+                    engine.set_startup_preferences(
+                        launch_at_login,
+                        &config.hotkey_bypass,
+                        &config.hotkey_tx_mute,
+                    )
+                });
+                match persist_result {
+                    Ok(()) => config.launch_at_login = launch_at_login,
+                    Err(e) => {
+                        // Roll the registry back to the persisted state.
+                        let _ = crate::startup::set_launch_at_login(config.launch_at_login, &exe);
+                        if first_err.is_none() {
+                            first_err = Some(e);
+                        }
+                    }
+                }
             }
 
             ui.label(

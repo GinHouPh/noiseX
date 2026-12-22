@@ -14,6 +14,16 @@ impl std::fmt::Display for AlreadyRunning {
 
 impl std::error::Error for AlreadyRunning {}
 
+/// Wakeup signal from a second launch (`DR-008`, `US-012` minimized edge).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wakeup {
+    None,
+    /// Plain second launch: restore/unhide the running window.
+    Show,
+    /// Second launch with `--minimized`: stay hidden in the tray.
+    Minimized,
+}
+
 /// Safe-Rust single-instance guard (`DR-008`): an exclusive lock file in the user config directory.
 /// A second launch signals the running instance via a wakeup file and exits cleanly.
 /// (Named Win32 mutexes would require `unsafe` FFI, which this crate forbids via
@@ -51,15 +61,31 @@ impl SingleInstanceGuard {
         }
     }
 
-    /// Returns `true` once if a wakeup signal file is present, consuming (deleting) it.
-    pub fn check_and_clear_wakeup(&self) -> bool {
-        let wake_path = self.dir.join("show.signal");
-        if wake_path.exists() {
-            let _ = fs::remove_file(&wake_path);
-            true
-        } else {
-            false
+    /// Signals the running instance from a `--minimized` second launch (`US-012`):
+    /// the running window must stay hidden in the tray.
+    pub fn wake_existing_minimized(dir: &Path) {
+        if fs::create_dir_all(dir).is_ok() {
+            let _ = fs::write(dir.join("show.signal"), b"minimized");
         }
+    }
+
+    /// Returns the pending wakeup signal once, consuming (deleting) the signal file.
+    pub fn check_wakeup(&self) -> Wakeup {
+        let wake_path = self.dir.join("show.signal");
+        let Ok(content) = fs::read_to_string(&wake_path) else {
+            return Wakeup::None;
+        };
+        let _ = fs::remove_file(&wake_path);
+        if content.trim() == "minimized" {
+            Wakeup::Minimized
+        } else {
+            Wakeup::Show
+        }
+    }
+
+    /// Returns `true` once if any wakeup signal file is present, consuming (deleting) it.
+    pub fn check_and_clear_wakeup(&self) -> bool {
+        self.check_wakeup() != Wakeup::None
     }
 }
 

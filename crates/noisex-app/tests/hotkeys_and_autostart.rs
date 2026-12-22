@@ -5,9 +5,7 @@ use noisex_app::startup::{
 };
 use noisex_app::{MainCompactWindow, SingleInstanceGuard};
 use noisex_audio::{AudioBackend, MockAudioBackend};
-use noisex_core::{
-    save_config, AppConfig, EngineController, PipelineStatus,
-};
+use noisex_core::{save_config, AppConfig, EngineController, PipelineStatus};
 
 #[test]
 fn test_dr011_login_launch_registers_hkcu_run_minimized_and_starts_hidden() {
@@ -87,16 +85,20 @@ fn test_hotkey_registration_failure_is_nonblocking_and_keeps_previous_binding() 
 
     // Duplicate chord for both actions: rejected, previous bindings kept.
     let first = ctl.apply_bindings("Ctrl+Alt+B", "Ctrl+Alt+M");
-    let before = ctl.bindings();
+    let before: (String, String) = {
+        let (b, m) = ctl.bindings();
+        (b.to_string(), m.to_string())
+    };
     let dup = ctl.apply_bindings("Ctrl+Alt+B", "ctrl+alt+b");
     assert!(dup.is_err(), "duplicate chord must be rejected");
     assert_eq!(
         ctl.bindings(),
-        before,
+        (before.0.as_str(), before.1.as_str()),
         "failed rebind must keep previous bindings"
     );
     if first.is_ok() {
-        assert_eq!(before, ("Ctrl+Alt+B", "Ctrl+Alt+M"));
+        assert_eq!(before.0, "Ctrl+Alt+B");
+        assert_eq!(before.1, "Ctrl+Alt+M");
     }
 
     // Polling with no OS events is a harmless no-op.

@@ -1,14 +1,17 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod hotkeys;
 pub mod panels;
 pub mod single_instance;
+pub mod startup;
 pub mod strings;
 pub mod theme;
 pub mod tray;
 
 pub use app::MainCompactWindow;
-pub use single_instance::{AlreadyRunning, SingleInstanceGuard};
+pub use hotkeys::{HotkeyAction, HotkeyController};
+pub use single_instance::{AlreadyRunning, SingleInstanceGuard, Wakeup};
 pub use tray::{SystemTrayMenu, TrayAction, TrayVisualState};
 
 pub use noisex_audio::{AudioEndpointInfo, AudioHostKind, EndpointDirection};

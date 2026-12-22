@@ -275,6 +275,22 @@ impl EngineHandle {
         Ok(())
     }
 
+    /// Persists startup preferences (`launch_at_login`, hotkey bindings) sanitized
+    /// per `database_schema.md` (`CR-004`). Hotkey OS registration is the app's job.
+    pub fn set_startup_preferences(
+        &self,
+        launch_at_login: bool,
+        hotkey_bypass: &str,
+        hotkey_tx_mute: &str,
+    ) -> Result<(), EngineError> {
+        let mut guard = self.lock_state()?;
+        guard.config.launch_at_login = launch_at_login;
+        guard.config.hotkey_bypass = hotkey_bypass.to_string();
+        guard.config.hotkey_tx_mute = hotkey_tx_mute.to_string();
+        guard.config.sanitize_in_place();
+        save_config(&guard.config_path, &guard.config)
+    }
+
     /// Hot-swaps active neural `DenoiserProfile` (`Eco` ↔ `Max`) wait-free (`US-001`).
     pub fn set_denoiser_profile(&self, profile: DenoiserProfile) {
         self.dsp_atomics

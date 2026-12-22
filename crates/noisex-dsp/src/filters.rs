@@ -217,6 +217,7 @@ impl VadNoiseGate {
 /// Zero-lookahead Soft Limiter guaranteeing finite samples within `ceiling_dbfs` (`[-6.0, -0.1] dBFS`, `DR-007`).
 #[derive(Debug, Clone, Copy)]
 pub struct SoftLimiter {
+    ceiling_dbfs: f32,
     ceiling_lin: f32,
 }
 
@@ -224,13 +225,14 @@ impl SoftLimiter {
     /// Creates a `SoftLimiter` with `ceiling_dbfs` clamped to `[-6.0, -0.1] dBFS`.
     pub fn new(ceiling_dbfs: f32) -> Self {
         let mut limiter = Self {
+            ceiling_dbfs: -999.0,
             ceiling_lin: dbfs_to_linear(-0.5),
         };
         limiter.set_ceiling_dbfs(ceiling_dbfs);
         limiter
     }
 
-    /// Updates ceiling in `[-6.0, -0.1] dBFS` (`DR-007`).
+    /// Updates ceiling in `[-6.0, -0.1] dBFS` (`DR-007`), caching linear threshold when unchanged.
     #[inline]
     pub fn set_ceiling_dbfs(&mut self, ceiling_dbfs: f32) {
         let clamped_db = if ceiling_dbfs.is_finite() {
@@ -238,7 +240,10 @@ impl SoftLimiter {
         } else {
             -0.5
         };
-        self.ceiling_lin = dbfs_to_linear(clamped_db).min(HARD_PEAK_CEILING_LINEAR);
+        if (clamped_db - self.ceiling_dbfs).abs() > 0.005 {
+            self.ceiling_dbfs = clamped_db;
+            self.ceiling_lin = dbfs_to_linear(clamped_db).min(HARD_PEAK_CEILING_LINEAR);
+        }
     }
 
     /// Applies soft-knee saturation and hard `-0.1 dBFS` safety bound to a 480-sample frame.

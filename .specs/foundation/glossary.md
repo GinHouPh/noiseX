@@ -60,6 +60,27 @@ updated: 2026-12-18
 
 ---
 
+### Global Hotkey
+**Definition:** A user-rebindable system-wide keyboard shortcut (e.g. `Ctrl+Alt+B`) registered with the OS shell so it fires while any call application has focus (`US-011`).
+**Maps to:** `AppConfig::hotkey_bypass` / `hotkey_tx_mute`, `noisex-app` hotkey registration
+**Added:** 2026-12-22
+
+---
+
+### TX Mute
+**Definition:** A runtime toggle that renders digital silence on the OutboundTx output while the pipeline keeps running — the caller hears nothing, RX audio is unaffected, and Bypass state is preserved underneath (`DR-010`).
+**Maps to:** `EngineHandle::set_tx_mute` / DSP `tx_mute` atomic
+**Added:** 2026-12-22
+
+---
+
+### Login Auto-Launch
+**Definition:** Opt-in Windows sign-in startup via the per-user `HKCU\...\Run` registry value invoking `noiseX --minimized`, restoring the persisted pipeline mode hidden in the system tray (`DR-011`).
+**Maps to:** `AppConfig::launch_at_login`, `noisex-app::startup`
+**Added:** 2026-12-22
+
+---
+
 ### Clock Drift
 **Definition:** The slight frequency discrepancy between two independent audio hardware or virtual-cable sample clocks that causes ring buffers to slowly empty (underrun) or fill (overrun) unless corrected by an Adaptive Resampler.
 **Maps to:** `DriftController` telemetry metric (`drift_ppm`)

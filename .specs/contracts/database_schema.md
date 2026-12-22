@@ -40,6 +40,9 @@ schema_version = 1
 pipeline_mode = "outbound_only"         # "outbound_only" | "inbound_only" | "bidirectional"
 auto_start_pipelines = false
 start_minimized_to_tray = false
+launch_at_login = false                 # HKCU\...\Run auto-launch (--minimized) per DR-011
+hotkey_bypass = "Ctrl+Alt+B"            # rebindable global hotkey (US-011)
+hotkey_tx_mute = "Ctrl+Alt+M"           # rebindable global hotkey (US-011, DR-010)
 rx_channel_mode = "mono_centered"       # "mono_centered" | "dual_stereo"
 ui_advanced_open = false
 
@@ -92,6 +95,7 @@ limiter_ceiling_dbfs = -0.5             # f32 clamped to [-6.0, -0.1] (DR-007)
 | `dsp.hpf_cutoff_hz` | Finite `f32` ∈ `[60.0, 120.0]` | Clamp `[60.0, 120.0]`; if `NaN` → `80.0` |
 | `dsp.vad_gate_threshold_dbfs` | Finite `f32` ∈ `[-70.0, -20.0]` | Clamp `[-70.0, -20.0]`; if `NaN` → `-50.0` |
 | `dsp.limiter_ceiling_dbfs` | Finite `f32` ∈ `[-6.0, -0.1]` | Clamp `[-6.0, -0.1]`; if `NaN` → `-0.5` |
+| `hotkey_bypass`, `hotkey_tx_mute` | Non-empty, parseable accelerator string, `len ≤ 64` bytes | Fallback to defaults (`"Ctrl+Alt+B"` / `"Ctrl+Alt+M"`); if both resolve to the same chord, TX-mute binding is cleared to `""` (unbound) |
 
 ---
 

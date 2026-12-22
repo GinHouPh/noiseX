@@ -132,6 +132,20 @@ pub fn set_bypass(&self, bypassed: bool) -> Result<(), EngineError>;
 
 ---
 
+### `set_tx_mute`
+**Description:** Toggle TX Mute (`DR-010`): TX output renders silence while the pipeline keeps running; RX is unaffected. Wait-free atomic toggle (`DR-005`), also driven by the TX Mute global hotkey (`US-011`).
+**Auth:** `LocalSession`
+**Domain rules:** `DR-005`, `DR-010`
+**User story:** `US-011`
+
+**Signature:**
+```rust
+pub fn set_tx_mute(&self, muted: bool) -> Result<(), EngineError>;
+```
+**Errors:** `ERR_PIPELINE_NOT_RUNNING` if TX is not live (`running`/`bypassed`/`degraded_device_lost`).
+
+---
+
 ### `set_denoiser_profile` & `set_suppression_strength`
 **Description:** Hot-swap active neural engine (`Eco` ↔ `Max`) at the next `10 ms` frame boundary and update lookahead-aligned wet/dry `Suppression Strength` (`0.0..=1.0`) wait-free via atomics.
 **Auth:** `LocalSession`

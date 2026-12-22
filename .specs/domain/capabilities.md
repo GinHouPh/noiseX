@@ -40,8 +40,8 @@ Capabilities are product areas that users can do something with. Each is deliver
 | CAP-004 | **Mic Monitor (`"Hear Myself"`) & Live Diagnostics** — One-click temporary TX self-audition to physical headphones with auto-shutoff, plus live 60 FPS input/output/reduction dB meters, latency (`ms`), RTF/CPU, and XRun counters | OBJ-001, OBJ-005 | Must | MVP | US-008 |
 | CAP-005 | **Compact Pure-Rust GUI, System Tray Controller & Config Persistence** — `eframe`/`egui` main + advanced drawer window, `tray-icon` background operation (0% GPU when closed to tray), and TOML settings persistence in `%APPDATA%\noiseX\config.toml` | OBJ-004, OBJ-005 | Must | MVP | US-009 |
 | CAP-006 | **Offline CLI Verification & Benchmark Harness (`noisex-cli`)** — Deterministic WAV denoising (`process`), real-time factor & latency benchmark (`bench`), and audio endpoint enumeration (`devices`) | OBJ-001, OBJ-003, OBJ-004 | Must | MVP | US-010 |
-| CAP-007 | **Global Keyboard Hotkeys** — User-rebindable system-wide shortcuts to toggle Bypass Mode or mute TX mid-call without hotkey collisions against Discord/Teams | OBJ-005 | Should | R2 | — (R2) |
-| CAP-008 | **Windows Startup Auto-Launch** — Optional `HKCU\...\Run` launch at login (`--minimized`) restoring the last active Pipeline Mode straight into the system tray | OBJ-005 | Could | R2 | — (R2) |
+| CAP-007 | **Global Keyboard Hotkeys** — User-rebindable system-wide shortcuts to toggle Bypass Mode or mute TX mid-call without hotkey collisions against Discord/Teams | OBJ-005 | Should | R2 | US-011 |
+| CAP-008 | **Windows Startup Auto-Launch** — Optional `HKCU\...\Run` launch at login (`--minimized`) restoring the last active Pipeline Mode straight into the system tray | OBJ-005 | Could | R2 | US-012 |
 
 ## Scope
 

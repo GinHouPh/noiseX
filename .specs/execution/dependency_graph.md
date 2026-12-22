@@ -58,13 +58,13 @@ Every lane maps 1-to-1 to a single owner module in `architecture/module_map.md` 
 
 | Lane | Owner module (`module_map.md`) | Tasks | Can start after |
 |---|---|---|---|
-| `workspace-infra` | `workspace-infra` (`Cargo.toml`, `Cargo.lock`, `.github/**`, `scripts/**`, `README.md`, `AGENTS.md`) | `TASK-001`, `TASK-002`, `TASK-005`, `TASK-010`, `TASK-016`, `TASK-020` | — (`TASK-001` starts immediately) |
+| `workspace-infra` | `workspace-infra` (`Cargo.toml`, `Cargo.lock`, `.github/**`, `scripts/**`, `README.md`, `AGENTS.md`) | `TASK-001`, `TASK-002`, `TASK-005`, `TASK-010`, `TASK-016`, `TASK-020`, `TASK-024` | — (`TASK-001` starts immediately) |
 | `core-skeleton` | Cross-crate `S-000` public contract stubs (`crates/*/src/**`) | `TASK-003` | `TASK-001` |
 | `noisex-dsp` | `noisex-dsp` (`crates/noisex-dsp/**`) | `TASK-006` → `TASK-007` | `TASK-005` |
 | `noisex-cli` | `noisex-cli` (`crates/noisex-cli/**`, `tests/fixtures/**`) | `TASK-008` → `TASK-009` | `TASK-007` |
 | `noisex-audio` | `noisex-audio` (`crates/noisex-audio/**`) | `TASK-011` → `TASK-012` | `TASK-005` *(parallel with `noisex-dsp` & `noisex-app`)* |
-| `noisex-core` | `noisex-core` (`crates/noisex-core/**`) | `TASK-004`, `TASK-013` → `TASK-014` → `TASK-015`, `TASK-019` | `TASK-004` in `M0`; `TASK-013` after `TASK-007` & `TASK-012` |
-| `noisex-app` | `noisex-app` (`crates/noisex-app/**`, `assets/**`) | `TASK-017` → `TASK-018` | `TASK-017` after `TASK-005`; `TASK-018` after `TASK-014` & `TASK-017` |
+| `noisex-core` | `noisex-core` (`crates/noisex-core/**`) | `TASK-004`, `TASK-013` → `TASK-014` → `TASK-015`, `TASK-019`, `TASK-021` → `TASK-023` | `TASK-004` in `M0`; `TASK-013` after `TASK-007` & `TASK-012`; `TASK-021` after `TASK-018` (M2) |
+| `noisex-app` | `noisex-app` (`crates/noisex-app/**`, `assets/**`) | `TASK-017` → `TASK-018`, `TASK-022` | `TASK-017` after `TASK-005`; `TASK-018` after `TASK-014` & `TASK-017`; `TASK-022` after `TASK-021` (M2) |
 
 ---
 
@@ -81,6 +81,7 @@ Every lane maps 1-to-1 to a single owner module in `architecture/module_map.md` 
 | **Wave 7 (M1 S-001 Close + Resilience)** | `TASK-009` → `TASK-010` (`S-001` E2E/demo) ∥ `TASK-014` (`noisex-core` monitor & hot-plug) | `TASK-008` / `TASK-013` | **2** |
 | **Wave 8 (M1 S-002 Close + Tray App)** | `TASK-015` → `TASK-016` (`S-002` E2E/demo) ∥ `TASK-018` (`noisex-app` tray & live window) | `TASK-014` (+ `TASK-017` for `018`) | **2** |
 | **Wave 9 (M1 Final Integration & Demo)** | `TASK-019` → `TASK-020` | `TASK-010`, `TASK-016`, `TASK-018` | 1 |
+| **Wave 10 (M2 R2 Ergonomics)** | `TASK-021` → `TASK-022` → `TASK-023` → `TASK-024` | `TASK-018` (shipped `v1.0.0`) | 1 |
 
 ---
 
@@ -93,7 +94,7 @@ Every lane maps 1-to-1 to a single owner module in `architecture/module_map.md` 
 | `crates/noisex-audio/**` | `TASK-003` → `TASK-011` → `TASK-012` | Strictly serialized (`003 → 004 → 005 → 011 → 012`) |
 | `crates/noisex-core/src/**` | `TASK-003` → `TASK-013` → `TASK-014` | Strictly serialized (`003 → ... → 013 → 014`) |
 | `crates/noisex-app/src/**` | `TASK-003` → `TASK-017` (`theme`, `strings`, `panels/**`) → `TASK-018` (`app`, `tray`, `main`) | Strictly serialized (`003 → 004 → 005 → 017 → 018`) |
-| `scripts/demos/demo_s00X.ps1` | `TASK-005`, `TASK-010`, `TASK-016`, `TASK-020` | Each demo task owns its own distinct script filename (`demo_s000.ps1`..`demo_s003.ps1`) |
+| `scripts/demos/demo_s00X.ps1` | `TASK-005`, `TASK-010`, `TASK-016`, `TASK-020`, `TASK-024` | Each demo task owns its own distinct script filename (`demo_s000.ps1`..`demo_s004.ps1`) |
 
 ---
 
@@ -111,6 +112,7 @@ TASK-001 (S: 2.0h)
   → TASK-018 (M: 4.5h)
   → TASK-019 (S: 2.0h)
   → TASK-020 (S: 1.5h)
+  → TASK-021 (S: 3.0h)   [M2 R2 chain: TASK-022 (M: 4.5h) → TASK-023 (S: 2.0h) → TASK-024 (S: 1.5h)]
 ```
 
 - **Critical path active effort:** `33.5h` nominal (`27–42h` range, `75%` confidence).

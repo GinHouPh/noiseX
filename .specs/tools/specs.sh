@@ -169,7 +169,7 @@ trim() { # strip leading and trailing whitespace
 is_done() {
   local ref; ref="$(base_ref)"
   if [ -n "$ref" ]; then
-    git -C "$ROOT" cat-file -e "$ref:.specs/state/completed/$1.md" 2>/dev/null
+    (cd "$ROOT" && MSYS_NO_PATHCONV=1 git cat-file -e "$ref:.specs/state/completed/$1.md" 2>/dev/null)
   else
     [ -f "$SPECS/state/completed/$1.md" ]
   fi

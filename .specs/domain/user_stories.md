@@ -198,6 +198,42 @@ So that DSP audio quality, CPU performance, device discovery, and regression tes
 
 ---
 
+### US-011: Toggle Bypass Mode and TX Mute from anywhere via rebindable global hotkeys
+As a **Voice Call User**,
+I want rebindable system-wide keyboard shortcuts (defaults `Ctrl+Alt+B` for Bypass and `Ctrl+Alt+M` for TX Mute),
+so that I can mute myself or A/B the denoiser mid-call without switching away from Zoom/Teams/Discord or colliding with the apps' own `Ctrl+Shift+M` mute shortcut.
+
+**Capability:** `CAP-007`
+**Acceptance criteria (Given/When/Then):**
+- [ ] Given the engine is running, when the Bypass hotkey fires, then Bypass Mode toggles exactly as the GUI/tray switch does (`5 ms` crossfade, `DR-005` zero-alloc on the audio path).
+- [ ] Given TX is running, when the TX Mute hotkey fires, then TX output renders silence to the virtual cable while the pipeline stays `running` and RX is unaffected (`DR-010`); firing again unmutes.
+- [ ] Given the Advanced Drawer, when the user rebinds either hotkey (including clearing it to unbound), then the new binding persists in `config.toml` (`hotkey_bypass`/`hotkey_tx_mute`), takes effect without restart, and is sanitized on load (unparseable → default; duplicate chord → TX Mute unbound).
+- [ ] **Negative:** Given a hotkey is already registered by another application (registration failure at startup or rebind), then noiseX shows a non-blocking `StatusBanner` naming the conflict, keeps the previous binding, and never crashes or blocks the audio engine.
+- [ ] **Edge:** Given TX Mute is active and the user toggles Bypass, then TX output stays silent (`DR-010` mute overrides bypassed dry audio) until unmuted.
+
+**Priority:** Should (R2)
+**Depends on:** US-002, US-009
+
+---
+
+### US-012: Optionally launch noiseX automatically at Windows login, minimized to tray
+As a **Voice Call User**,
+I want an opt-in "Start with Windows" setting,
+so that after reboot/logon noiseX is already running hidden in the system tray with my last pipeline mode restored, without a window popping up over my first call.
+
+**Capability:** `CAP-008`
+**Acceptance criteria (Given/When/Then):**
+- [ ] Given the user enables **Start with Windows** in settings, then `noiseX` is registered under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` as `"<exe path>" --minimized` (current-user hive only, never `HKLM`/`SYSTEM`, `DR-011`); disabling the setting removes the value.
+- [ ] Given `--minimized` at launch, when the app starts, then the window stays hidden in the system tray (`0` repaints while hidden, `NFR-005`), and if `auto_start_pipelines = true` the configured `pipeline_mode` pipelines start automatically; otherwise the engine stays `stopped` until Start (tray or window).
+- [ ] Given `launch_at_login = true` persisted in `config.toml` but the Run value missing/stale (e.g. exe moved), then startup self-heals the Run value when the app next runs visibly and logs a `WARN`.
+- [ ] **Negative:** Given registry access is denied, when toggling the setting, then noiseX shows the mapped `EngineErrorCode` guidance, leaves `launch_at_login = false`, and continues running normally.
+- [ ] **Edge:** Given a second launch (`DR-008`) with `--minimized`, then the running instance is signalled as usual and the second process exits `0` without unhiding the window.
+
+**Priority:** Could (R2)
+**Depends on:** US-009
+
+---
+
 ## Story index
 
 | ID | Title | Role | Capability | Priority | Status |
@@ -212,6 +248,8 @@ So that DSP audio quality, CPU performance, device discovery, and regression tes
 | US-008 | Audition voice with Mic Monitor ("Hear Myself") and inspect Live Diagnostics | Voice Call User | CAP-004 | Must (P0) | todo |
 | US-009 | Control noiseX via compact Pure-Rust GUI, System Tray Controller, and persisted TOML config | Voice Call User | CAP-005 | Must (P0) | todo |
 | US-010 | Enumerate endpoints, process offline WAV fixtures, and benchmark RTF/latency via `noisex-cli` | Power Audio User | CAP-006 | Must (P0) | todo |
+| US-011 | Toggle Bypass Mode and TX Mute from anywhere via rebindable global hotkeys | Voice Call User | CAP-007 | Should (R2) | todo |
+| US-012 | Optionally launch noiseX automatically at Windows login, minimized to tray | Voice Call User | CAP-008 | Could (R2) | todo |
 
 ---
 
@@ -228,7 +266,6 @@ So that DSP audio quality, CPU performance, device discovery, and regression tes
 
 ## Won't-do (this release)
 
-- **Global Keyboard Hotkeys (`CAP-007`):** Deferred to R2 (v1.1) to avoid shortcut collision UI scope in MVP; tray right-click Bypass covers quick toggling.
-- **Windows Registry Auto-Start (`CAP-008`):** Deferred to R2 (v1.1) installer polish.
+- **Global Keyboard Hotkeys (`CAP-007`) & Windows Registry Auto-Start (`CAP-008`):** Promoted to Milestone M2 / R2 (v1.1) by `CR-004` (stories `US-011`, `US-012`); signed MSI/Winget installer deferred until a code-signing certificate is available (portable ZIP remains the distribution).
 - **Custom Windows Kernel Virtual Audio Driver (`.sys`):** Out of scope; `noiseX` pairs with user-installed VB-Cable / VAC.
 - **Acoustic Echo Cancellation (AEC), Cloud Sync, macOS/Linux:** Out of scope per `foundation/brief.md`.

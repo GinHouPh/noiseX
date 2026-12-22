@@ -158,3 +158,21 @@ active → off      allowed when: User clicks Stop Test, GUI window hides/closes
 **Rationale:** Losing headphone playback mid-meeting must not mute the user's microphone to other call participants.
 **Enforced at:** `noisex-core::engine::EngineController` (separate SPSC rings, separate MMCSS worker threads, separate stream handles per `PipelineId`)
 **Test:** `US-003`, `US-007` (`test_dr009_rx_fault_does_not_interrupt_tx`)
+
+---
+
+### DR-010: TX Mute Silences TX Output Only
+**Severity:** HARD
+**Rule:** `EngineHandle::set_tx_mute(true)` renders digital silence on the OutboundTx output (overriding both denoised and bypassed-dry audio) while TX stays `running`/`bypassed`; InboundRx audio is unaffected. TX Mute is toggled wait-free via the DSP atomics (`DR-005`) and never stops the Mic Monitor path or RX pipeline.
+**Rationale:** Mid-call self-mute must be instant and must not drop the peer's audio or the pipeline state needed to unmute cleanly.
+**Enforced at:** `noisex-core::engine::EngineHandle::set_tx_mute` + `noisex-dsp` atomics + `AudioPipeline` TX render (`zero` fill when muted)
+**Test:** `US-011` (`test_dr010_tx_mute_silences_tx_output_rx_unaffected`)
+
+---
+
+### DR-011: Login Auto-Launch Is Opt-In, HKCU-Only, and Minimized
+**Severity:** SOFT
+**Rule:** The **Start with Windows** setting writes only `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` = `"<exe>" --minimized` (never `HKLM`, never a scheduled task/service), only after explicit user toggle; `--minimized` starts hidden-to-tray and starts pipelines only when `auto_start_pipelines = true`.
+**Rationale:** Per-user opt-in launch respects enterprise policy and avoids surprising audio devices starting before the user logs in interactively.
+**Enforced at:** `noisex-app::startup` (registry toggle + `--minimized` arg parse in `main`) / `AppConfig::launch_at_login`
+**Test:** `US-012` (`test_dr011_login_launch_registers_hkcu_run_minimized_and_starts_hidden`)

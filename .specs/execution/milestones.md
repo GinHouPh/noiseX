@@ -20,7 +20,7 @@ updated: 2026-12-18
 |---|---|---|---|---|---|
 | **M0 — Walking Skeleton** | Reproducible 5-crate Rust `1.87+` workspace, git repo, CI gates, logging, and thinnest vertical path (`UI/CLI` → `EngineController` → `MockAudioBackend` & `config.toml` → back) | All `infrastructure.md` lint/test commands pass from clean checkout; CI workflow committed; `e2e_s000_smoke` and `demo_s000.ps1` pass | Full tasks (`TASK-001`..`TASK-005`) | `7–11h` active · `1–2 days` elapsed (`85%` confidence) | planned |
 | **M1 — MVP Voice Call Engine (`v1.0`)** | Complete Windows real-time voice-call noise cancellation engine (`Eco` + `Max` DSP, `noisex-cli`, WASAPI/ASIO + PI drift resampler, 3-way TX/RX routing + Loop Guard + hot-plug, `"Test Mic"`, compact `egui` window & 0%-GPU system tray) | All 10 Must stories (`US-001`..`US-010`), 9 Domain Rules (`DR-001`..`DR-009`), and 12 Must NFRs (`NFR-001`..`NFR-012`) verified; `demo_s001`..`demo_s003` pass on `main` | Full tasks (`TASK-006`..`TASK-020`) | `36–54h` active · `1.5–2.5 weeks` elapsed with parallel lanes (`75%` confidence) | planned |
-| **M2 — Desktop Ergonomics & Installer (`R2 v1.1`)** | Rebindable global hotkeys (`CAP-007`), Windows startup auto-launch (`CAP-008`), and signed MSI/Winget installer | Hotkeys work without Discord/Teams collisions; `--minimized` login launch verified | Slice level (`S-004`, `S-005`) | `10–16h` active · `3–5 days` elapsed (`70%` confidence) | planned |
+| **M2 — Desktop Ergonomics & Login Launch (`R2 v1.1`)** | Rebindable global hotkeys + TX mute (`CAP-007`), Windows startup auto-launch `--minimized` (`CAP-008`); signed MSI/Winget installer deferred by `CR-004` (no signing certificate) | Hotkeys work without Discord/Teams collisions; `--minimized` login launch verified | Slice level (`S-004`, `S-005`) | `10–16h` active · `3–5 days` elapsed (`70%` confidence) | detailed (`CR-004`, `baseline/v1.3`) |
 
 ---
 
@@ -76,23 +76,34 @@ Risk level: medium      Spikes: —
 
 ---
 
-### S-004 (Milestone M2 / Release R2 — Rolling-Wave Slice Level): Rebindable Global Keyboard Hotkeys
-Milestone: `M2`      Capability: `CAP-007`      Stories: *(to be authored at M1 exit)*
-Acceptance tests: *(defined at M2 wave planning)*
-Demo: Toggle Bypass Mode and TX Mute via custom global shortcut without colliding with Discord/Teams `Ctrl+Shift+M`
+### S-004 (Milestone M2 / Release R2): Rebindable Global Keyboard Hotkeys + TX Mute
+Milestone: `M2`      Capability: `CAP-007`      Stories: `US-011`
+Acceptance tests: `crates/noisex-core/tests/tx_mute_and_hotkey_config.rs`, `crates/noisex-app/tests/hotkeys_and_autostart.rs`, `crates/noisex-core/tests/e2e_flow006_hotkeys_and_login_launch.rs`
+Demo: `pwsh scripts/demos/demo_s004.ps1` — toggle Bypass and TX Mute via custom global shortcut without colliding with Discord/Teams `Ctrl+Shift+M`
 Depends on slices: `S-003`
-Tasks: *(rolling-wave — detailed after M1 exit review)*
+Tasks: `TASK-021`, `TASK-022`, `TASK-023`, `TASK-024`
 Risk level: low      Spikes: —
 
 ---
 
-### S-005 (Milestone M2 / Release R2 — Rolling-Wave Slice Level): Windows Login Auto-Launch & Signed Installer
-Milestone: `M2`      Capability: `CAP-008`      Stories: *(to be authored at M1 exit)*
-Acceptance tests: *(defined at M2 wave planning)*
-Demo: Enable "Start with Windows (minimized to tray)" in settings, simulate login startup `--minimized`, verify last `PipelineMode` resumes silently
+### S-005 (Milestone M2 / Release R2): Windows Login Auto-Launch (installer deferred)
+Milestone: `M2`      Capability: `CAP-008`      Stories: `US-012`
+Acceptance tests: `crates/noisex-app/tests/hotkeys_and_autostart.rs`, `crates/noisex-core/tests/e2e_flow006_hotkeys_and_login_launch.rs`
+Demo: `pwsh scripts/demos/demo_s004.ps1` — enable "Start with Windows (minimized to tray)" in settings, simulate login startup `--minimized`, verify last `PipelineMode` resumes silently. Signed MSI/Winget installer deferred by `CR-004` (no code-signing certificate); portable ZIP remains distribution.
 Depends on slices: `S-003`
-Tasks: *(rolling-wave — detailed after M1 exit review)*
+Tasks: `TASK-022`, `TASK-023`, `TASK-024`
 Risk level: low      Spikes: —
+
+---
+
+### S-006 (Milestone M2 follow-up / Release R2): Studio Dark Evolved reskin — circular Suppression dial, gradient canvas, mode/endpoint cards
+Milestone: `M2`      Capability: `CAP-004`, `CAP-005`      Stories: `US-001`, `US-002`, `US-008`
+Acceptance tests: `crates/noisex-app/tests/theme_accessibility.rs`, `crates/noisex-app/tests/studio_dark_evolved.rs`
+Demo: Human-verified walkthrough of the built window against the approved `CR-006` v1 mockup (dial drag + keyboard, Eco/Max/Bypass card states, hidden-to-tray zero repaint) recorded in `state/completed/TASK-025.md`; no new demo script in v1
+Depends on slices: `S-003` (and `TASK-022` / `S-004`–`S-005` at task level, to serialize `noisex-app` ownership)
+Tasks: `TASK-025`
+Risk level: medium      Spikes: —
+Notes: Proposed by `CR-006` (status: proposed). Contract amendments to `design_system.md` / `ui_contracts.md` apply only on CR approval; photo hero, vertical title, rainbow dial, and phone-shell elements from the reference image are explicitly excluded.
 
 ---
 

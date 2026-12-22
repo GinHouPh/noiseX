@@ -31,6 +31,9 @@ updated: 2026-12-18
 | `rx_channel_mode` | `enum(RxChannelMode)` | yes | no | `MonoCentered` | `MonoCentered` · `DualStereo` |
 | `mic_monitor_output` | `EndpointRef?` | no | no | default physical headphones | Target playback endpoint for `Mic Monitor` (`DR-002` validated) |
 | `dsp` | `DspConfig` | yes | no | see `DspConfig` | Shared or pipeline-applied Hybrid DSP Chain parameters |
+| `launch_at_login` | `bool` | yes | no | `false` | Opt-in Windows login auto-launch (`HKCU\...\Run`, `--minimized`) per `DR-011` |
+| `hotkey_bypass` | `String` | yes | no | `"Ctrl+Alt+B"` | Rebindable global hotkey toggling Bypass Mode (`US-011`), sanitized on load |
+| `hotkey_tx_mute` | `String` | yes | no | `"Ctrl+Alt+M"` | Rebindable global hotkey toggling TX Mute (`US-011`, `DR-010`), sanitized on load |
 | `ui_advanced_open` | `bool` | yes | no | `false` | Remembers whether collapsible Advanced Drawer is expanded |
 
 **Relationships:**

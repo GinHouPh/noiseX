@@ -446,6 +446,112 @@ updated: 2026-12-18
 
 ---
 
+### TASK-021: Implement `EngineHandle::set_tx_mute` (`DR-010`), TX-mute DSP atomic, and hotkey/login config fields (`CR-004`)
+**Slice:** S-004   **Lane:** noisex-core   **Complexity:** S
+**Governs:** `US-011` · `US-012` · `DR-010` · `OBJ-005`
+**Objective:** Add the engine half of R2: wait-free TX Mute (TX output silence, RX unaffected, mute overrides bypassed dry audio) and the persisted `launch_at_login`/`hotkey_bypass`/`hotkey_tx_mute` config fields with load-time sanitization, without touching existing Bypass semantics.
+**Depends on:** TASK-018
+**Required capabilities:** testing, rust
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md` (`set_tx_mute`) · `contracts/database_schema.md` · `domain/domain_rules.md` (`DR-010`, `DR-011`) · `domain/user_stories.md` (`US-011`, `US-012`)
+**Context pack:** Mirror the `set_bypass` atomic pattern (`DspAtomics` in `noisex-dsp`, consumed by `AudioPipeline` TX render); sanitize hotkey strings per `database_schema.md` constraint row (unparseable → defaults, duplicate chord → TX Mute unbound `""`) inside `AppConfig::sanitize_in_place`.
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-core/src/**`, `crates/noisex-dsp/src/**`, `crates/noisex-core/tests/tx_mute_and_hotkey_config.rs`
+  - EXCLUDED: `crates/noisex-app/**`, `crates/noisex-audio/**`, `crates/noisex-cli/**`, `.specs/**`
+**Tests first:** `tx_mute_and_hotkey_config.rs` — `test_dr010_tx_mute_silences_tx_output_rx_unaffected`, `test_hotkey_config_defaults_sanitize_and_duplicate_chord_unbinds_mute`, `test_tx_mute_requires_live_tx_pipeline`.
+**Verification target:** `cargo test -p noisex-core --test tx_mute_and_hotkey_config && cargo test -p noisex-dsp && cargo clippy --workspace --all-targets -- -D warnings`
+**Done when:** TX Mute silences only TX (incl. while bypassed), config round-trips the three new fields with sanitization, `state/completed/TASK-021.md` written.
+**Budget:** 3h active (`2.5–4h`, `85%` confidence)
+**Review required:** yes   **Risk:** low
+**Notes:** No new dependency in this task; hotkey OS registration lands in TASK-022.
+
+---
+
+### TASK-022: Register rebindable global hotkeys and opt-in `--minimized` login auto-launch in `noisex-app` (`CR-004`)
+**Slice:** S-004, S-005   **Lane:** noisex-app   **Complexity:** M
+**Governs:** `US-011` · `US-012` · `DR-010` · `DR-011` · `OBJ-005`
+**Objective:** Wire the OS-level R2 ergonomics: `global-hotkey` registration for Bypass/TX-Mute from persisted bindings (failure = non-blocking banner, never crash), Advanced Drawer rebind + **Start with Windows** toggle, `HKCU\...\Run` value via `winreg` (safe API only, `#![forbid(unsafe_code)]` intact), and `--minimized` startup (hidden tray; pipelines auto-start iff `auto_start_pipelines`).
+**Depends on:** TASK-021
+**Required capabilities:** testing, rust
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md` (`AdvancedDrawerPanel`, `SystemTrayMenu`) · `contracts/user_flows.md` (`FLOW-006`) · `domain/domain_rules.md` (`DR-011`) · `implementation/infrastructure.md`
+**Context pack:** Parse bindings through one shared sanitizer (core config) so GUI, registration, and load path agree; `--minimized` must compose with the `DR-008` single-instance guard (second `--minimized` launch exits `0` without unhiding); self-heal stale Run value on visible launch (`US-012`).
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-app/src/**`, `crates/noisex-app/tests/hotkeys_and_autostart.rs`, `Cargo.toml`, `crates/noisex-app/Cargo.toml`
+  - EXCLUDED: `crates/noisex-core/src/**`, `crates/noisex-dsp/**`, `crates/noisex-audio/**`, `.specs/**`
+**Tests first:** `hotkeys_and_autostart.rs` — `test_dr011_login_launch_registers_hkcu_run_minimized_and_starts_hidden`, `test_hotkey_registration_failure_is_nonblocking_and_keeps_previous_binding`, `test_minimized_second_launch_exits_without_unhiding`.
+**Verification target:** `cargo test -p noisex-app && cargo clippy --workspace --all-targets -- -D warnings && cargo deny check advisories bans licenses sources`
+**Done when:** Default `Ctrl+Alt+B`/`Ctrl+Alt+M` work mid-call apps, rebind/disable persists and re-registers live, login toggle writes/removes only the HKCU Run value, `--minimized` boots hidden, `state/completed/TASK-022.md` written.
+**Budget:** 4.5h active (`3.5–6h`, `75%` confidence)
+**Review required:** yes   **Risk:** medium
+**Notes:** Adds workspace deps `global-hotkey` + `winreg` (permissive licenses, `cargo deny` clean); verify tray menu labels still match `ui_contracts.md` verbatim.
+
+---
+
+### TASK-023: Integrate Slice `S-004`/`S-005` hotkeys & login-launch E2E tests (`FLOW-006`)
+**Slice:** S-004, S-005   **Lane:** noisex-core   **Complexity:** S
+**Governs:** `US-011` · `US-012` · `DR-010` · `DR-011` · `OBJ-005`
+**Objective:** Prove the full R2 user journey end-to-end at the engine/config level: hotkey-driven mute/bypass equivalents keep RX flowing, `--minimized` + `auto_start_pipelines` restores the persisted mode hidden-to-tray, and malformed/duplicate bindings sanitize deterministically.
+**Depends on:** TASK-021, TASK-022
+**Required capabilities:** testing, rust
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/user_flows.md` (`FLOW-006`) · `implementation/testing_strategy.md`
+**Context pack:** Exercise `EngineController` + `MockAudioBackend` and persisted `AppConfig`; OS registration/registry glue is covered by TASK-022 app tests — this task covers cross-layer state transitions and config persistence only.
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-core/tests/e2e_flow006_hotkeys_and_login_launch.rs`
+  - EXCLUDED: `crates/*/src/**`, `.specs/**`
+**Tests first:** `e2e_flow006_hotkeys_and_login_launch.rs` — `test_flow006_hotkey_mute_bypass_and_minimized_login_resume`, `test_flow006_duplicate_and_invalid_hotkey_bindings_sanitize_deterministically`.
+**Verification target:** `cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings && bash .specs/tools/specs.sh check --strict`
+**Done when:** FLOW-001..FLOW-006 all pass workspace-wide; `state/completed/TASK-023.md` written.
+**Budget:** 2h active (`1.5–3h`, `85%` confidence)
+**Review required:** yes   **Risk:** low
+**Notes:** Slice-integration task (single-owner module `noisex-core`).
+
+---
+
+### TASK-024: Document R2 hotkeys/auto-start in `README.md` and run Slice `S-004`/`S-005` demo (`demo_s004.ps1`)
+**Slice:** S-004, S-005   **Lane:** workspace-infra   **Complexity:** S
+**Governs:** `US-011` · `US-012` · `OBJ-005`
+**Objective:** Extend `README.md` with Keyboard Shortcuts + Start-with-Windows sections and execute `scripts/demos/demo_s004.ps1` verifying FLOW-006, workspace tests, `< 25 MB` release binary, and `cargo deny`.
+**Depends on:** TASK-023
+**Required capabilities:** testing, docs, devops
+**Execution mode:** ai_executable
+**Spec refs:** `execution/milestones.md` (`S-004`, `S-005`) · `operations/release_plan.md` · `implementation/infrastructure.md`
+**Context pack:** Follow the `demo_s003.ps1` scorecard pattern (README/CDX gates first, non-zero exit on any failure); installer explicitly deferred per `CR-004` — document portable ZIP as distribution.
+**Scope boundary:**
+  - INCLUDED: `README.md`, `scripts/demos/demo_s004.ps1`
+  - EXCLUDED: `crates/**`, `.specs/**`
+**Tests first:** `demo_s004.ps1` asserts `README.md` contains Keyboard Shortcuts + Start with Windows sections and exits non-zero if any test, budget, or license gate fails.
+**Verification target:** `pwsh -NoProfile -File scripts/demos/demo_s004.ps1`
+**Done when:** README complete, `demo_s004.ps1` exits `0`, results recorded in `state/completed/TASK-024.md`.
+**Budget:** 1.5h active (`1–2h`, `90%` confidence)
+**Review required:** yes   **Risk:** low
+**Notes:** Final Milestone M2 demo task leading into the v1.1 release gate.
+
+---
+
+### TASK-025: Studio Dark Evolved reskin — gradient canvas, circular Suppression dial, and Eco/Max/Bypass + endpoint cards (`CR-006`, `S-006`)
+
+**Slice:** S-006   **Lane:** noisex-app   **Complexity:** M
+**Governs:** `US-001` · `US-002` · `US-008` · `NFR-005` · `NFR-010`
+**Objective:** Reskin the shipped Studio Dark window (`TASK-017`/`TASK-018`) to the human-approved `CR-006` v1 mockup: gradient canvas on the existing tokens, a circular Suppression Strength dial (centre = Start/Stop) replacing the horizontal slider with identical engine semantics (`set_suppression_strength`, `0–100%`, keyboard `±1%`/`±5%`), Eco/Max/Bypass and endpoint entries as labeled cards (text + icon + color), and mono dBFS/readout footer — with zero changes to `EngineHandle` calls, tray behavior, Advanced Drawer, or hidden-tray repaint gating.
+**Depends on:** TASK-022
+**Required capabilities:** testing, rust
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-006`) · `contracts/design_system.md` · `contracts/ui_contracts.md` (`HeaderStatusBar`, `DspControlsCard`, `PipelineRoutingCard`, `LiveMetersAndMonitorStrip`) · `implementation/frontend_guide.md` · `domain/nfr.md` (`NFR-005`, `NFR-010`)
+**Context pack:** Approved v1 SVG mockup is the visual reference (human-backed-up copy; do not embed the image in the binary). Keep every string in `strings.rs`, every engine call identical to today, and status text (`Running`/`Bypassed`/…) paired with color per `NFR-010`. Precondition: `CR-006` approved and its `design_system.md`/`ui_contracts.md` amendments applied before claiming — this task never edits `.specs/contracts/**` itself. Serialized after `TASK-022` because both own `crates/noisex-app/src/**` (disjoint files, same crate).
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-app/src/theme.rs`, `crates/noisex-app/src/strings.rs`, `crates/noisex-app/src/app.rs`, `crates/noisex-app/src/panels/header.rs`, `crates/noisex-app/src/panels/dsp_card.rs`, `crates/noisex-app/src/panels/meters_strip.rs`, `crates/noisex-app/src/panels/routing_card.rs`, `crates/noisex-app/src/panels/footer.rs`, `crates/noisex-app/src/panels/mod.rs`, `crates/noisex-app/src/panels/suppression_dial.rs`, `crates/noisex-app/tests/theme_accessibility.rs`, `crates/noisex-app/tests/studio_dark_evolved.rs`
+  - EXCLUDED: `crates/noisex-core/**`, `crates/noisex-dsp/**`, `crates/noisex-audio/**`, `crates/noisex-cli/**`, `crates/noisex-app/src/tray.rs`, `crates/noisex-app/src/panels/advanced_drawer.rs`, `Cargo.toml`, `.specs/**` (except own `state/completed/TASK-025.md` evidence)
+**Tests first:** `studio_dark_evolved.rs` — `test_dial_value_angle_mapping_roundtrip_0_100`, `test_dial_keyboard_steps_plus1_plus5`, `test_selected_card_state_is_text_not_color_only`, `test_hidden_tray_zero_repaints_preserved`; extend `theme_accessibility.rs` so every new/changed text-on-surface token pair asserts `≥ 4.5:1`.
+**Verification target:** `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && bash .specs/tools/specs.sh check --strict`
+**Done when:** Dial drag + keyboard + centre Start/Stop preserve today's `set_suppression_strength` / `start_engine` / `stop_engine` behavior exactly; Eco/Max/Bypass and endpoint cards show selected state in text; window matches the approved mockup at `420×560` across `100%–200%` DPI without clipping or horizontal scroll; hidden-to-tray still draws `0` widgets (`NFR-005`); `state/completed/TASK-025.md` written with human-verified mockup walkthrough.
+**Budget:** 5h active (`4–7h`, `70%` confidence)
+**Review required:** yes   **Risk:** medium
+**Notes:** v1 only — photo hero, vertical title text, rainbow/temperature elements, and phone-shell framing from the reference image are explicitly out of scope (`CR-006` Option B rejected). No new dependency. Follow-ups ("keep improving later") become new tasks, not scope here.
+
+---
+
 ## Task index
 
 | ID | Title | Slice | Lane | Complexity | Depends on |
@@ -470,5 +576,10 @@ updated: 2026-12-18
 | `TASK-018` | Implement `SystemTrayMenu`, 0%-GPU hidden tray lifecycle (`NFR-005`), `DR-008` single-instance & `MainCompactWindow` | `S-003` | `noisex-app` | `M` | `TASK-014`, `TASK-017` |
 | `TASK-019` | Integrate Slice `S-003` onboarding/monitor & tray E2E tests (`FLOW-001`, `FLOW-004`) | `S-003` | `noisex-core` | `S` | `TASK-010`, `TASK-016`, `TASK-018` |
 | `TASK-020` | Author `README.md` VB-Cable quickstart & run Slice `S-003` full MVP demo & NFR scorecard | `S-003` | `workspace-infra` | `S` | `TASK-019` |
+| `TASK-021` | Implement `EngineHandle::set_tx_mute` (`DR-010`), TX-mute DSP atomic & hotkey/login config fields | `S-004` | `noisex-core` | `S` | `TASK-018` |
+| `TASK-022` | Register rebindable global hotkeys & opt-in `--minimized` login auto-launch in `noisex-app` | `S-004`, `S-005` | `noisex-app` | `M` | `TASK-021` |
+| `TASK-023` | Integrate Slice `S-004`/`S-005` hotkeys & login-launch E2E tests (`FLOW-006`) | `S-004`, `S-005` | `noisex-core` | `S` | `TASK-021`, `TASK-022` |
+| `TASK-024` | Document R2 hotkeys/auto-start in `README.md` & run Slice `S-004`/`S-005` demo (`demo_s004.ps1`) | `S-004`, `S-005` | `workspace-infra` | `S` | `TASK-023` |
+| `TASK-025` | Studio Dark Evolved reskin — gradient canvas, circular Suppression dial & Eco/Max/Bypass + endpoint cards (`CR-006`) | `S-006` | `noisex-app` | `M` | `TASK-022` |
 
 *Status is not listed here. Run `bash .specs/tools/specs.sh status` or read the derived `coordination/task_board.md`.*

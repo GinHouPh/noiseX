@@ -48,7 +48,7 @@ updated: 2026-12-18
 
 ## 5. Open items & post-v1.0 roadmap
 
-- **Release R2 (`Milestone M2`):** `S-004` Rebindable Global Keyboard Hotkeys (`CAP-007`) and `S-005` Windows Login Auto-Launch & Signed Installer (`CAP-008`).
+- **Release R2 (`Milestone M2`, detailed by `CR-004` / `baseline/v1.3`):** `S-004` Rebindable Global Keyboard Hotkeys + TX Mute (`CAP-007`) and `S-005` Windows Login Auto-Launch `--minimized` (`CAP-008`); signed installer deferred (no code-signing certificate).
 - **Tracked tech debt:** `.specs/state/known_issues.md` (`ISSUE-001`..`ISSUE-003`).
 - **Risk register:** `.specs/foundation/risks.md` (`R-001`..`R-007`).
 - **Assumptions register:** `.specs/foundation/assumptions.md` (`A-003`, `A-004` runtime closures tracked by `TASK-007` and `TASK-012`).

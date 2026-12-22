@@ -102,6 +102,21 @@ Preconditions: Reference noisy speech `.wav` fixture present.
 
 ---
 
+### FLOW-006: Global Hotkeys, TX Mute & Login Auto-Launch (R2)
+Persona: `Maya (Voice Call User)`      Stories: `US-011`, `US-012`      Entry: `MainCompactWindow` Advanced Drawer / `--minimized` login launch
+Preconditions: Milestone M1 (`v1.0.0`) installed; Bidirectional or OutboundOnly running for the hotkey steps.
+
+| Step | User action | System response | Next screen | Failure branch |
+|---|---|---|---|---|
+| 1 | Press Bypass hotkey (`Ctrl+Alt+B` default) mid-call in Discord | Bypass crossfades `5 ms` without leaving the call app; tray icon flips to `Bypassed` | Call app (unchanged) / `SystemTrayMenu` (`Bypassed`) | Hotkey already registered by another app → non-blocking `StatusBanner`, previous binding kept (`US-011` Negative) |
+| 2 | Press TX Mute hotkey (`Ctrl+Alt+M` default) | TX output renders silence to the virtual cable; RX callers' audio unaffected (`DR-010`); press again to unmute | Call app (unchanged) / `SystemTrayMenu` (`Muted` tooltip) | TX stopped → `ERR_PIPELINE_NOT_RUNNING` toast, no state change |
+| 3 | Enable **Start with Windows** in Advanced Drawer, reboot/logon | `HKCU\...\Run` launches `noiseX --minimized`: window hidden in tray (`0%` GPU), configured pipelines auto-start iff `auto_start_pipelines = true` (`DR-011`) | `SystemTrayMenu` (hidden) | Registry denied → mapped error guidance, setting stays off (`US-012` Negative) |
+
+**Success outcome:** Mid-call mute/bypass without focus switches, and a silent tray-only start at login with the user's last pipeline mode restored.
+**End-to-end test:** `crates/noisex-core/tests/e2e_flow006_hotkeys_and_login_launch.rs` (engine/config half) + `crates/noisex-app/tests/hotkeys_and_autostart.rs` (registration/registry-glue half)
+
+---
+
 ## First-run and onboarding
 
 On a clean Windows install (`config.toml` absent):

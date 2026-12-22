@@ -58,12 +58,16 @@ updated: 2026-12-18
 | `TASK-018` | `SystemTrayMenu`, 0%-GPU hidden tray (`NFR-005`), `DR-008` single-instance & `MainCompactWindow` | `S-003` | `noisex-app` | `3.5–6h` | P0 |
 | `TASK-019` | Slice `S-003` onboarding/monitor & tray E2E tests (`FLOW-001`, `FLOW-004`) | `S-003` | `noisex-core` | `1.5–3h` | P0 |
 | `TASK-020` | Author `README.md` VB-Cable quickstart & run Slice `S-003` full MVP demo & NFR scorecard (`demo_s003.ps1`) | `S-003` | `workspace-infra` | `1–2h` | P0 |
+| `TASK-021` | Implement `EngineHandle::set_tx_mute` (`DR-010`), TX-mute DSP atomic & hotkey/login config fields | `S-004` | `noisex-core` | `2.5–4h` | P1 |
+| `TASK-022` | Register rebindable global hotkeys & opt-in `--minimized` login auto-launch in `noisex-app` | `S-004`, `S-005` | `noisex-app` | `3.5–6h` | P1 |
+| `TASK-023` | Integrate Slice `S-004`/`S-005` hotkeys & login-launch E2E tests (`FLOW-006`) | `S-004`, `S-005` | `noisex-core` | `1.5–3h` | P1 |
+| `TASK-024` | Document R2 hotkeys/auto-start in `README.md` & run Slice `S-004`/`S-005` demo (`demo_s004.ps1`) | `S-004`, `S-005` | `workspace-infra` | `1–2h` | P1 |
 
 ---
 
 ## Out of scope for Sprints 1 & 2
 
-- **Milestone M2 (`R2 v1.1`):** `S-004` Global Keyboard Hotkeys (`CAP-007`) and `S-005` Windows Login Auto-Launch & Signed Installer (`CAP-008`) — scheduled after Gate G4 (`v1.0`) release.
+- **Milestone M2 (`R2 v1.1`, detailed by `CR-004`):** `S-004` Global Keyboard Hotkeys + TX Mute (`CAP-007`, `TASK-021`..`TASK-024`) and `S-005` Windows Login Auto-Launch `--minimized` (`CAP-008`); signed MSI/Winget installer deferred (no code-signing certificate).
 
 ## Time-box definition of done
 

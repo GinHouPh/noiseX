@@ -48,7 +48,22 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 
 ## Open change requests
 
-*(none)*
+## CR-006: Studio Dark Evolved UI reskin — circular Suppression dial, gradient canvas, mode/endpoint cards (`S-006`)
+Status: proposed
+Class: technical (frozen-contract amendment to `design_system.md` / `ui_contracts.md`; no scope, capability, API, or dependency change)
+Proposed by: architect (human-approved mockup direction, 2026-12-22)   Date: 2026-12-22   Raised from: human request (reference image review; adapted SVG mockup approved as v1)
+Change: On approval only (not yet applied): (1) `contracts/design_system.md` — add gradient-canvas and dial/card tokens evolved from the current Studio Dark tokens (`#111418` / `#1A1F26` / `#242B35` / `#38BDF8` / `#34D399` retained as base), radius `md` raised for cards/dial (`16px`), keep all WCAG 2.2 AA pairs and `NFR-010` (status always color + text/icon); explicitly reject photo hero, vertical title text, rainbow dial, and phone-shell framing from the reference. (2) `contracts/ui_contracts.md` — `DspControlsCard`: horizontal Suppression Strength slider replaced by a circular dial widget (drag + keyboard `±1%`/`±5%`, `0–100%`, calls `set_suppression_strength` unchanged); `HeaderStatusBar`: gradient header with status dot + `Running`/`Bypassed` pill; `PipelineRoutingCard` / `LiveMetersAndMonitorStrip`: Eco/Max/Bypass and endpoint entries rendered as labeled cards (text + icon + color, never color alone — selected state is text, not color only). (3) `implementation/frontend_guide.md`: add dial widget pattern (`egui::Painter`, no new dependency). No `EngineHandle`, `AppConfig`, tray, or Advanced Drawer behavior changes; hidden-to-tray `0%` GPU rule (`NFR-005`) unchanged.
+Why: Human-approved v1 mockup showed the reference image's dial/card/gradient language adapted to a calm desktop utility is clearer for the primary control (suppression) without the reference's accessibility and maintenance costs; current flat slider/card rendering undersells the main control.
+Impact analysis:
+  Requirements/stories: `US-001`, `US-002`, `US-008` unchanged (same controls, same engine calls); `NFR-005`, `NFR-010` must stay satisfied (contrast test + keyboard/UAT). No capability/story added or removed.
+  Slices and tasks: New slice `S-006` (M2 follow-up, depends on `S-003`); new `TASK-025` (not started, depends on `TASK-022` to serialize `noisex-app` file ownership). No done task (`TASK-017`/`TASK-018`) modified.
+  Contracts and ADRs: `design_system.md`, `ui_contracts.md`, `frontend_guide.md` amended only after approval; no ADR superseded (no architecture/stack change — still `eframe`/`egui`, `#![forbid(unsafe_code)]` intact); derived files (`dependency_graph.md`, `sprint_plan.md`, `traceability.md`, `task_board.md`) regenerated at approval.
+  Tests: extend `crates/noisex-app/tests/theme_accessibility.rs` (any new token pairs `≥ 4.5:1`); new `crates/noisex-app/tests/studio_dark_evolved.rs` (dial value↔angle mapping, keyboard steps, selected-card text state, hidden-tray zero repaint preserved).
+  Effort / schedule / risk: `TASK-025` ~5h active (`4–7h`, `70%` confidence); risks: custom dial keyboard/AccessKit parity with the old slider (mitigate: keep slider semantics + `±1%`/`±5%` steps as tests first), gradient stops failing AA contrast (mitigate: text never sits on gradient; contrast test gates merge).
+Options: A) Studio Dark Evolved dial + cards (Selected — mockup approved) | B) Faithful neon/phone replica from reference image (rejected: photo assets, vertical text, rainbow dial breaks `NFR-010` semantic colors) | C) Keep current Studio Dark UI unchanged (rejected by human, 2026-12-22)
+Recommended: Option A
+Decision: Mockup direction approved by Human Project Owner on 2026-12-22 ("approved, looks nice for the first version"); CR contract amendments above pending formal approval before any contract edit, claim, or baseline bump
+Outcome: Draft only — no contract, code, or baseline change yet. On approval: apply contract edits, tag new baseline (`baseline/vN+1`), send `CONTRACT_CHANGE_APPLIED`, then `TASK-025` becomes claimable after `TASK-022`.
 
 ---
 
@@ -89,3 +104,22 @@ Options: A) Zero-Alloc Hybrid Max (Selected) | B) DFNet3 ONNX Sidecar Thread | C
 Recommended: Option A
 Decision: Approved by Human Project Owner on 2026-12-22
 Outcome: Applied on `main` and tagged `baseline/v1.2`.
+
+---
+
+## CR-004: Promote R2 ergonomics into Milestone M2 — Global Hotkeys + TX Mute (`CAP-007`) and Login Auto-Launch (`CAP-008`); installer deferred
+Status: approved
+Class: scope (add capabilities/stories to R2 wave) + technical (config fields, `EngineHandle::set_tx_mute`, two new workspace dependencies)
+Proposed by: architect / `gm-20261218-132000`   Date: 2026-12-22   Raised from: Gate G4 exit / M2 rolling-wave detailing (`S-004`, `S-005`)
+Change: Promote `CAP-007`/`CAP-008` from deferred R2 to detailed M2 scope: add stories `US-011` (rebindable global hotkeys, defaults `Ctrl+Alt+B` Bypass / `Ctrl+Alt+M` TX Mute) and `US-012` (opt-in `HKCU\...\Run` login auto-launch with `--minimized`); add domain rules `DR-010` (TX Mute silences TX output, RX unaffected) and `DR-011` (login auto-launch is HKCU-only, user-toggled, `--minimized` hidden-to-tray start); add `AppConfig` fields `launch_at_login` (bool, `false`), `hotkey_bypass` (`"Ctrl+Alt+B"`), `hotkey_tx_mute` (`"Ctrl+Alt+M"`) across `data_model.md`/`database_schema.md`; add `EngineHandle::set_tx_mute(bool)` to `api_contracts.md` and Advanced Drawer controls to `ui_contracts.md`; detail `S-004`/`S-005` in `milestones.md` + flow `FLOW-006` in `user_flows.md`; add tasks `TASK-021`..`TASK-024`. Defer the signed MSI/Winget installer from `S-005` (no code-signing certificate in repo; portable ZIP remains the v1.x distribution).
+Why: `S-004`/`S-005` were rolling-wave placeholders ("to be authored at M1 exit"); M1 shipped `v1.0.0` at Gate G4 (`ADR-009`).
+Impact analysis:
+  Requirements/stories: `CAP-007`→`US-011`, `CAP-008`→`US-012` (new); `US-001`..`US-010`, `DR-001`..`DR-009` unchanged. New rules `DR-010`, `DR-011`.
+  Slices and tasks: `S-004`/`S-005` detailed; new `TASK-021` (core TX-mute + config), `TASK-022` (app hotkeys + login launch), `TASK-023` (FLOW-006 E2E), `TASK-024` (demo_s004 + README). No done task modified.
+  Contracts and ADRs: `data_model.md`, `database_schema.md`, `api_contracts.md`, `ui_contracts.md`, `user_flows.md` extended additively (no existing field/signature changed); no ADR superseded. New deps `global-hotkey` + `winreg` (permissive, safe APIs respecting `#![forbid(unsafe_code)]`) to be added by `TASK-022`.
+  Tests: new `tx_mute_and_hotkey_config.rs` (core), `hotkeys_and_autostart.rs` (app), `e2e_flow006_hotkeys_and_login_launch.rs` (core), `demo_s004.ps1`.
+  Effort / schedule / risk: ~11h active (`10–16h` M2 envelope, `70%` confidence); risks: hotkey registration failure must degrade to tray-only control; registry writes must be HKCU-only behind explicit toggle.
+Options: A) Hotkeys + auto-start, installer deferred (Selected) | B) Full M2 incl. unsigned WiX MSI | C) Hotkeys only
+Recommended: Option A
+Decision: Approved by Human Project Owner on 2026-12-22 (Gate G1-R2 scope review: TX output-silence mute semantics; defaults `Ctrl+Alt+B`/`Ctrl+Alt+M`; installer deferred for lack of signing certificate)
+Outcome: Planning applied on `main`; new baseline `baseline/v1.3` to be tagged with this change. CONTRACT_CHANGE_APPLIED to be sent to implementation sessions on `TASK-021` claim.

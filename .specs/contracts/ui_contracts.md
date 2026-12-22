@@ -139,6 +139,8 @@ updated: 2026-12-18
 - `VAD Voice Gate` checkbox + threshold slider (`-70` to `-20 dBFS`).
 - `Soft Limiter Ceiling` slider (`-6.0` to `-0.1 dBFS`, default `-0.5 dBFS` per `DR-007`).
 - `Mic Monitor Output Device` dropdown (physical playback devices only; Virtual Audio Cables badged/blocked if looping per `DR-002`).
+- `Keyboard Shortcuts` group (`US-011`): rebindable text fields for Bypass (`hotkey_bypass`, default `Ctrl+Alt+B`) and TX Mute (`hotkey_tx_mute`, default `Ctrl+Alt+M`); empty = unbound; duplicate/invalid chords rejected inline and never persisted.
+- `Start with Windows` checkbox (`US-012`, `DR-011`): opt-in `HKCU\...\Run` login launch (`--minimized`); toggling writes/removes the Run value immediately and persists `launch_at_login`.
 
 ---
 

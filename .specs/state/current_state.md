@@ -17,14 +17,14 @@ updated: 2026-12-18 13:15 UTC
 
 ## Quick Context
 
-**Phase:** `maintaining`  <!-- planning | building | releasing | maintaining -->
-**Planning stage:** P7 — Complete (`baseline/v1` approved at Gate G3)  <!-- P0..P7; only meaningful while Phase = planning -->
+**Phase:** `planning`  <!-- planning | building | releasing | maintaining -->
+**Planning stage:** M2 wave planning — R2 scope approved by Human Project Owner 2026-12-22 (`CR-004`, `baseline/v1.3`); M1 shipped `v1.0.0` at Gate G4
 **Project profile:** `Standard`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M1 — MVP Voice Call Engine (v1.0)` complete & shipped as `v1.0.0` at Gate G4 (2026-12-22); next planned work is Milestone `M2` / R2 (`S-004`..`S-005`)
-**Baseline:** `baseline/v1.2`
-**Trunk status:** `main` at `v1.0.0` passing `demo_s003.ps1`, `cargo test --workspace`, `cargo clippy -D warnings`, `cargo deny`, and `specs.sh check --strict` (`0` failures, `0` warnings)
-**Next recommended action:** Post-release live VB-Cable UAT (UAT-01..05, waived at G4) on a host with VB-Cable installed; then plan Milestone `M2` (R2 v1.1).
+**Active milestone:** `M2 — Desktop Ergonomics & Login Launch (R2 v1.1)` (`S-004`..`S-005`: `TASK-021`..`TASK-024`, detailed by `CR-004`)
+**Baseline:** `baseline/v1.3`
+**Trunk status:** `main` at `v1.0.0` (`dc49bd0`) passing `demo_s003.ps1`, `cargo test --workspace`, `cargo clippy -D warnings`, `cargo deny`, and `specs.sh check --strict` (`0` failures, `0` warnings); GitHub Release `v1.0.0` published with portable ZIP
+**Next recommended action:** Claim and execute `TASK-021` (TX Mute engine + hotkey/login config), tests-first, in `noisex-core`.
 
 ---
 

@@ -103,7 +103,7 @@ Demo: Human-verified walkthrough of the built window against the approved `CR-00
 Depends on slices: `S-003` (and `TASK-022` / `S-004`–`S-005` at task level, to serialize `noisex-app` ownership)
 Tasks: `TASK-025`
 Risk level: medium      Spikes: —
-Notes: Proposed by `CR-006` (status: proposed). Contract amendments to `design_system.md` / `ui_contracts.md` apply only on CR approval; photo hero, vertical title, rainbow dial, and phone-shell elements from the reference image are explicitly excluded.
+Notes: Approved via `CR-006` (2026-12-22); contract amendments to `design_system.md` / `ui_contracts.md` applied with it. Photo hero, vertical title, rainbow dial, and phone-shell elements from the reference image are explicitly excluded.
 
 ---
 

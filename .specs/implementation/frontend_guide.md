@@ -102,6 +102,15 @@ Raw `10 ms` RMS jumps look jittery to human eyes. Apply asymmetric attack/releas
 
 ---
 
+## `SuppressionDial` widget pattern (`CR-006`)
+
+Custom-painted `egui` widget (`panels/suppression_dial.rs`), no new dependency:
+
+- Allocate a square rect (`ui.allocate_exact_size`), paint track + filled arc (sky → emerald per-vertex-color mesh) + knob with `ui.painter()`; centre Start/Stop is a real `egui::Button` overlaid in the same rect so focus/AccessKit semantics come free.
+- Interaction must match the retired slider exactly: drag vertically or on the arc maps to `0.0..=1.0`; focused widget takes `ArrowUp/Right` `+1%`, `ArrowDown/Left` `−1%`, `Shift` multiplies by `5`; `response.on_hover_text` + `response.widget_info` expose the `%` value to AccessKit; disabled state mirrors `routing_validation != valid`.
+- Every change calls `engine.set_suppression_strength(v)` only (atomic write in core — the widget itself stays allocation-free per frame beyond `egui`'s own shape allocation, and never runs when hidden to tray per `NFR-005`).
+- Unit-test the pure value↔angle mapping as a free function (`studio_dark_evolved.rs`) — no painter access needed.
+
 ## Loading, error, and empty states
 
 | State | Pattern in `noisex-app` |

@@ -62,6 +62,7 @@ updated: 2026-12-18
 | `TASK-022` | Register rebindable global hotkeys & opt-in `--minimized` login auto-launch in `noisex-app` | `S-004`, `S-005` | `noisex-app` | `3.5–6h` | P1 |
 | `TASK-023` | Integrate Slice `S-004`/`S-005` hotkeys & login-launch E2E tests (`FLOW-006`) | `S-004`, `S-005` | `noisex-core` | `1.5–3h` | P1 |
 | `TASK-024` | Document R2 hotkeys/auto-start in `README.md` & run Slice `S-004`/`S-005` demo (`demo_s004.ps1`) | `S-004`, `S-005` | `workspace-infra` | `1–2h` | P1 |
+| `TASK-025` | Studio Dark Evolved reskin — gradient canvas, circular Suppression dial & labeled mode/endpoint cards (`CR-006`) | `S-006` | `noisex-app` | `4–7h` | P1 |
 
 ---
 

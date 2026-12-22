@@ -62,6 +62,7 @@ updated: 2026-12-18
 - `warning_banner`: `Option<&str>`
 
 **Controls & Events:**
+- Gradient header band (`CR-006`, decorative `#242B35` → `#111418`; no text sits on the gradient) with status dot **plus** text pill (`Running` / `Bypassed` / `Stopped`) — the dot never stands alone (`NFR-010`)
 - Primary Start/Stop Engine button (disabled when `routing_validation != valid`) → calls `start_engine()` or `stop_engine()`
 - Bypass Switch (`Active` / `Bypassed`, always pairs color + text label per `NFR-010`) → calls `set_bypass(bool)`
 - Refresh Devices icon button (`⟳`) → calls `refresh_endpoints()`
@@ -81,7 +82,7 @@ updated: 2026-12-18
 - `validation`: `RoutingValidation`
 
 **Controls & Behavior:**
-- 3-segment `PipelineMode` radio bar: `Outbound (Mic)` · `Inbound (Callers)` · `Bidirectional (Both)`
+- 3-segment `PipelineMode` radio bar: `Outbound (Mic)` · `Inbound (Callers)` · `Bidirectional (Both)` — rendered as labeled `ModeCard`s per `CR-006` (selected = `2 px` border + `ON`/mode text, never color alone); same `set_pipeline_mode` call and keyboard order as the radio bar
 - When `OutboundOnly` or `Bidirectional`: renders `TX Input (Mic)` dropdown + `TX Output (Virtual Cable)` dropdown.
 - When `InboundOnly` or `Bidirectional`: renders `RX Input (Virtual Cable)` dropdown + `RX Output (Headphones)` dropdown.
 - Every dropdown item displays `display_name`, sample rate (`48 kHz`), and a `[Virtual Cable]` badge pill when `is_virtual_cable == true`.
@@ -102,7 +103,7 @@ updated: 2026-12-18
 - 2-segment `DenoiserProfile` selector:
   - `Eco (Low CPU · 10ms)` — tooltip: `"RNNoise pure-Rust engine (<2% CPU, great for fans & steady noise)"`
   - `Max (Deep Isolation · 20ms)` — tooltip: `"DeepFilterNet3 pure-Rust engine (blocks mechanical keyboards, clatter & dogs)"`
-- `Suppression Strength` horizontal slider (`0%` to `100%`, step `1%`, keyboard arrow support `±1%` / `±5%`) → calls `set_suppression_strength(pct / 100.0)` live with zero allocations.
+- `Suppression Strength` circular dial (`SuppressionDial`, `CR-006`; replaces the horizontal slider): drag on the arc or keyboard arrows (`±1%`, `±5%` with `Shift`) over `0%..100%` → calls `set_suppression_strength(pct / 100.0)` live with zero allocations; the numeric `%` readout beside the dial is the text equivalent of the arc position; centre button is the same Start/Stop as `HeaderStatusBar` (disabled identically when `routing_validation != valid`).
 
 ---
 

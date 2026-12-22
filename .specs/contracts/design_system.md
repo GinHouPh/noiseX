@@ -42,6 +42,19 @@ All foreground-on-surface pairs satisfy WCAG 2.2 AA (`≥ 4.5:1` text contrast, 
 | Radius | `radius.sm / md / pill` | `4.0 / 8.0 / 999.0` px | — | Buttons/inputs (`4 px`), Cards (`8 px`), Status/Virtual-Cable badges (`pill`) |
 | Motion | `meter.release_ms` | `200 ms` exponential decay (`60 Hz`) | — | Smooth readable audio level meter falloff (`0` repaints when hidden) |
 
+### Studio Dark Evolved amendments (`CR-006`, approved 2026-12-22)
+
+Additive only — every token above is retained unchanged; all existing contrast pairs still gate the build (`theme_accessibility.rs`):
+
+| Group | Token | Value | Use |
+|---|---|---|---|
+| Color | `color.bg_gradient_start` → `color.bg_canvas` | `#242B35` → `#111418` (diagonal) | Decorative canvas only — text/UI never sits directly on the gradient |
+| Color | `color.dial_arc` | `#38BDF8` → `#34D399` (sky → emerald) | `SuppressionDial` filled arc on its dark track; decorative (value is always also shown as `%` text) |
+| Radius | `radius.lg` | `16.0` px | Evolved cards and dial surround (was `radius.md` `8.0` for flat cards) |
+| Border | selected card | `2 px` `accent_primary` border **plus** `ON`/selected text label | Selection is never conveyed by color alone (`NFR-010`) |
+
+Explicitly excluded (reference-image elements rejected in `CR-006` Option B): photographic hero, vertical title text, rainbow/temperature dial, phone-shell framing. Semantic status colors are unchanged: emerald = `Running`, amber = `Bypassed`/warning, red = error.
+
 ## Components
 
 | Component | Variants | States | Notes |
@@ -51,6 +64,8 @@ All foreground-on-surface pairs satisfy WCAG 2.2 AA (`≥ 4.5:1` text contrast, 
 | `LevelMeterBar` | `SignalDbfs` (`-96..0`), `AttenuationDb` (`0..30 dB`) | `active`, `bypassed` (dimmed), `stopped` (`-96 dBFS`) | Uses `font.mono` readout on right edge (`-18.4 dB`) |
 | `StatusBadge` | `Running`, `Bypassed`, `DeviceLost`, `Stopped`, `Error` | — | Always combines icon glyph + text word + semantic color (`NFR-010`) |
 | `StatusBanner` | `Info` (first-run), `Warning` (device lost / config recovered), `Error` (loop guard) | `visible`, `dismissed` | Wraps text cleanly; includes optional action button (`Retry` / `Dismiss`) |
+| `SuppressionDial` (`CR-006`) | `0–100%` circular dial, centre Start/Stop button | `drag`, `keyboard` (`±1%` / `±5%`), `disabled` (invalid routing) | Replaces the horizontal slider in `DspControlsCard`; value always mirrored as `%` text + `set_suppression_strength` call identical to the slider |
+| `ModeCard` (`CR-006`) | `Eco`, `Max`, `Bypass`, endpoint cards | `selected` (2 px border + text), `unselected`, `hover`, `focus`, `disabled` | Card rendering of existing selectors; selected state is text (`ON`/`BYPASSED`), never color alone |
 
 ## Responsive & Window sizing rules
 

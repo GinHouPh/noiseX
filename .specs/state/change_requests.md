@@ -49,7 +49,7 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 ## Open change requests
 
 ## CR-006: Studio Dark Evolved UI reskin — circular Suppression dial, gradient canvas, mode/endpoint cards (`S-006`)
-Status: proposed
+Status: applied
 Class: technical (frozen-contract amendment to `design_system.md` / `ui_contracts.md`; no scope, capability, API, or dependency change)
 Proposed by: architect (human-approved mockup direction, 2026-12-22)   Date: 2026-12-22   Raised from: human request (reference image review; adapted SVG mockup approved as v1)
 Change: On approval only (not yet applied): (1) `contracts/design_system.md` — add gradient-canvas and dial/card tokens evolved from the current Studio Dark tokens (`#111418` / `#1A1F26` / `#242B35` / `#38BDF8` / `#34D399` retained as base), radius `md` raised for cards/dial (`16px`), keep all WCAG 2.2 AA pairs and `NFR-010` (status always color + text/icon); explicitly reject photo hero, vertical title text, rainbow dial, and phone-shell framing from the reference. (2) `contracts/ui_contracts.md` — `DspControlsCard`: horizontal Suppression Strength slider replaced by a circular dial widget (drag + keyboard `±1%`/`±5%`, `0–100%`, calls `set_suppression_strength` unchanged); `HeaderStatusBar`: gradient header with status dot + `Running`/`Bypassed` pill; `PipelineRoutingCard` / `LiveMetersAndMonitorStrip`: Eco/Max/Bypass and endpoint entries rendered as labeled cards (text + icon + color, never color alone — selected state is text, not color only). (3) `implementation/frontend_guide.md`: add dial widget pattern (`egui::Painter`, no new dependency). No `EngineHandle`, `AppConfig`, tray, or Advanced Drawer behavior changes; hidden-to-tray `0%` GPU rule (`NFR-005`) unchanged.
@@ -62,8 +62,8 @@ Impact analysis:
   Effort / schedule / risk: `TASK-025` ~5h active (`4–7h`, `70%` confidence); risks: custom dial keyboard/AccessKit parity with the old slider (mitigate: keep slider semantics + `±1%`/`±5%` steps as tests first), gradient stops failing AA contrast (mitigate: text never sits on gradient; contrast test gates merge).
 Options: A) Studio Dark Evolved dial + cards (Selected — mockup approved) | B) Faithful neon/phone replica from reference image (rejected: photo assets, vertical text, rainbow dial breaks `NFR-010` semantic colors) | C) Keep current Studio Dark UI unchanged (rejected by human, 2026-12-22)
 Recommended: Option A
-Decision: Mockup direction approved by Human Project Owner on 2026-12-22 ("approved, looks nice for the first version"); CR contract amendments above pending formal approval before any contract edit, claim, or baseline bump
-Outcome: Draft only — no contract, code, or baseline change yet. On approval: apply contract edits, tag new baseline (`baseline/vN+1`), send `CONTRACT_CHANGE_APPLIED`, then `TASK-025` becomes claimable after `TASK-022`.
+Decision: Approved by Human Project Owner on 2026-12-22 — mockup approved ("approved, looks nice for the first version"), then "proceed" given on the CR/task drafts; Option A selected
+Outcome: Contract amendments applied 2026-12-22 (`design_system.md` Evolved tokens + `SuppressionDial`/`ModeCard`, `ui_contracts.md` dial/header/cards, `frontend_guide.md` dial pattern); `S-006`/`TASK-025` drafted; tagged `baseline/v1.4`. `TASK-025` claimable after `TASK-022` (done); `CONTRACT_CHANGE_APPLIED` sent on claim.
 
 ---
 

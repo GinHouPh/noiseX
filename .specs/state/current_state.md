@@ -17,14 +17,14 @@ updated: 2026-12-18 13:15 UTC
 
 ## Quick Context
 
-**Phase:** `planning`  <!-- planning | building | releasing | maintaining -->
-**Planning stage:** M2 wave planning — R2 scope approved by Human Project Owner 2026-12-22 (`CR-004`, `baseline/v1.3`); M1 shipped `v1.0.0` at Gate G4
+**Phase:** `maintaining`  <!-- planning | building | releasing | maintaining -->
+**Planning stage:** M2 wave complete — R2 delivered on `main` (`CR-004`/`baseline/v1.3`, `CR-006`/`baseline/v1.4`); next-improvement draft `CR-007` pending human decision
 **Project profile:** `Standard`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 — Desktop Ergonomics & Login Launch (R2 v1.1)` (`S-004`..`S-005`: `TASK-021`..`TASK-024`, detailed by `CR-004`)
-**Baseline:** `baseline/v1.3`
-**Trunk status:** `main` at `v1.0.0` (`dc49bd0`) passing `demo_s003.ps1`, `cargo test --workspace`, `cargo clippy -D warnings`, `cargo deny`, and `specs.sh check --strict` (`0` failures, `0` warnings); GitHub Release `v1.0.0` published with portable ZIP
-**Next recommended action:** Claim and execute `TASK-021` (TX Mute engine + hotkey/login config), tests-first, in `noisex-core`.
+**Active milestone:** `M2 — Desktop Ergonomics & Login Launch (R2 v1.1)` complete on `main` (`TASK-021`..`TASK-025` done; `v1.1.0` release tag pending `CR-007` decision)
+**Baseline:** `baseline/v1.4`
+**Trunk status:** `main` passing `demo_s004.ps1`, `cargo test --workspace`, `cargo clippy -D warnings`, `cargo deny`, `specs.sh check --strict` (`0/0`), and GitHub CI green on completed runs; `v1.0.0` GitHub Release published
+**Next recommended action:** Human live VB-Cable UAT (UAT-01..05 + TASK-025 visual walkthrough), then decide draft `CR-007` (v1.1.0 cut / WiX MSI / hygiene).
 
 ---
 

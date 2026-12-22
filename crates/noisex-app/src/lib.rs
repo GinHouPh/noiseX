@@ -2,10 +2,15 @@
 
 pub mod app;
 pub mod panels;
+pub mod single_instance;
 pub mod strings;
 pub mod theme;
+pub mod tray;
 
 pub use app::MainCompactWindow;
+pub use single_instance::{AlreadyRunning, SingleInstanceGuard};
+pub use tray::{SystemTrayMenu, TrayAction, TrayVisualState};
+
 pub use noisex_audio::{AudioEndpointInfo, AudioHostKind, EndpointDirection};
 pub use noisex_core::{
     AppConfig, DspConfig, EndpointRef, EngineError, EngineErrorCode, EngineTelemetrySnapshot,

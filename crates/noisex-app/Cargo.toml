@@ -15,6 +15,7 @@ path = "src/lib.rs"
 
 [dependencies]
 eframe.workspace = true
+global-hotkey = "0.11.0"
 noisex-audio.workspace = true
 noisex-core.workspace = true
 noisex-dsp.workspace = true
@@ -24,6 +25,7 @@ tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 tray-icon.workspace = true
 windows.workspace = true
+winreg = "0.56.0"
 
 [dev-dependencies]
 tempfile.workspace = true

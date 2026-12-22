@@ -54,8 +54,7 @@ fn simulate_clock_skew_soak(input_sr: u32, output_sr: u32, skew_ppm: f64, durati
 
     // Simulate 10 ms ticks across `duration_secs` (e.g. 3,600s = 360,000 ticks = 60 minutes!).
     let total_ticks = duration_secs * 100;
-    let skewed_input_frames_per_tick =
-        ((input_sr as f64) * 0.010) * (1.0 + skew_ppm * 1.0e-6);
+    let skewed_input_frames_per_tick = ((input_sr as f64) * 0.010) * (1.0 + skew_ppm * 1.0e-6);
     let output_frames_per_tick = ((output_sr as f64) * 0.010).round() as usize;
 
     let mut fractional_in_accum = 0.0_f64;
@@ -80,11 +79,11 @@ fn simulate_clock_skew_soak(input_sr: u32, output_sr: u32, skew_ppm: f64, durati
             let _ppm = resampler.update_from_ring_fill(current_fill);
         }
 
-        let produced =
-            resampler.process_interleaved(&in_buf[..in_frames_now], &mut resampled_buf);
+        let produced = resampler.process_interleaved(&in_buf[..in_frames_now], &mut resampled_buf);
         out_prod.push_interleaved(&resampled_buf[..produced]);
 
-        let _popped = out_cons.pop_interleaved_or_silence(&mut render_buf[..output_frames_per_tick]);
+        let _popped =
+            out_cons.pop_interleaved_or_silence(&mut render_buf[..output_frames_per_tick]);
 
         // After 5-second PI controller convergence, measure peak excursion from 240-frame midpoint
         if tick >= 500 {

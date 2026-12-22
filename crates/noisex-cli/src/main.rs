@@ -167,10 +167,114 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use noisex_core::{EngineErrorCode, RxChannelMode};
+    use noisex_dsp::DenoiserProfile;
 
     #[test]
     fn test_cli_crate_boundary() {
         assert_eq!(cli_boundary_id(), "noisex-cli");
         assert_eq!(noisex_core::crate_boundary_id(), "noisex-core");
+    }
+
+    #[test]
+    fn test_process_wav_48k_and_44k1_and_error_cases() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let in_48k = dir.path().join("noisy_48k.wav");
+        let out_48k = dir.path().join("clean_48k.wav");
+        processor::write_synthetic_noisy_wav(&in_48k, 48_000, 1, 250).expect("write 48k fixture");
+
+        // Negative: input == output path collision must fail with ErrCliIo
+        let same_err = processor::process_wav_file(
+            &in_48k,
+            &in_48k,
+            DenoiserProfile::Eco,
+            1.0,
+            true,
+            -50.0,
+            RxChannelMode::MonoCentered,
+        )
+        .expect_err("input == output must be rejected");
+        assert_eq!(same_err.code, EngineErrorCode::ErrCliIo);
+
+        // Positive 48 kHz mono processing
+        let rep_48k = processor::process_wav_file(
+            &in_48k,
+            &out_48k,
+            DenoiserProfile::Max,
+            1.0,
+            true,
+            -45.0,
+            RxChannelMode::MonoCentered,
+        )
+        .expect("process 48k wav");
+        assert!(rep_48k.frames_processed > 0);
+        assert!(
+            rep_48k.noise_floor_reduction_db >= 18.0,
+            "expected >= 18 dB reduction, got {}",
+            rep_48k.noise_floor_reduction_db
+        );
+        assert!(rep_48k.peak_dbfs <= -0.099);
+
+        // Positive 44.1 kHz stereo DualStereo processing via AdaptiveResampler
+        let in_44k = dir.path().join("noisy_44k1.wav");
+        let out_44k = dir.path().join("clean_44k1.wav");
+        processor::write_synthetic_noisy_wav(&in_44k, 44_100, 2, 150).expect("write 44.1k fixture");
+        let rep_44k = processor::process_wav_file(
+            &in_44k,
+            &out_44k,
+            DenoiserProfile::Eco,
+            0.9,
+            true,
+            -45.0,
+            RxChannelMode::DualStereo,
+        )
+        .expect("process 44.1k stereo wav");
+        assert!(rep_44k.frames_processed > 0);
+
+        // Negative: missing input file
+        let missing_err = processor::process_wav_file(
+            &dir.path().join("does_not_exist.wav"),
+            &out_48k,
+            DenoiserProfile::Eco,
+            0.85,
+            true,
+            -50.0,
+            RxChannelMode::MonoCentered,
+        )
+        .expect_err("missing input must fail");
+        assert_eq!(missing_err.code, EngineErrorCode::ErrCliIo);
+
+        // Negative: corrupt WAV header
+        let corrupt = dir.path().join("corrupt.wav");
+        std::fs::write(&corrupt, b"NOT_A_RIFF_WAV_FILE").expect("write corrupt");
+        let corrupt_err = processor::process_wav_file(
+            &corrupt,
+            &out_48k,
+            DenoiserProfile::Eco,
+            0.85,
+            true,
+            -50.0,
+            RxChannelMode::MonoCentered,
+        )
+        .expect_err("corrupt wav must fail");
+        assert_eq!(corrupt_err.code, EngineErrorCode::ErrInvalidWav);
+
+        // Edge: 0-frame empty WAV must not panic with division by zero
+        let empty_in = dir.path().join("empty.wav");
+        let empty_out = dir.path().join("empty_out.wav");
+        processor::write_synthetic_noisy_wav(&empty_in, 48_000, 1, 0).expect("write 0-frame wav");
+        let rep_empty = processor::process_wav_file(
+            &empty_in,
+            &empty_out,
+            DenoiserProfile::Eco,
+            0.85,
+            true,
+            -50.0,
+            RxChannelMode::MonoCentered,
+        )
+        .expect("0-frame wav must succeed cleanly");
+        assert_eq!(rep_empty.frames_processed, 0);
+        assert!(rep_empty.input_rms_dbfs.is_finite());
+        assert!(rep_empty.rtf.is_finite());
     }
 }

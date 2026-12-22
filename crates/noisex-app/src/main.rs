@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::path::{Path, PathBuf};
+
 use eframe::egui;
-use noisex_app::MainCompactWindow;
-use noisex_audio::MockAudioBackend;
+use noisex_app::{theme, MainCompactWindow, SingleInstanceGuard};
+use noisex_audio::{AudioBackend, CpalAudioBackend, MockAudioBackend};
 use noisex_core::{ConfigPaths, EngineController};
 use tracing_subscriber::EnvFilter;
 
@@ -27,10 +29,26 @@ fn init_logging() -> Option<tracing_appender::non_blocking::WorkerGuard> {
 
 fn main() -> eframe::Result {
     let _log_guard = init_logging();
-    let _ = tray_icon::TrayIconEvent::receiver();
 
     let cfg_path = ConfigPaths::resolve_config_path();
-    let backend = Box::new(MockAudioBackend::default_desktop_setup());
+    let guard_dir: PathBuf = cfg_path
+        .parent()
+        .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
+    let instance_guard = match SingleInstanceGuard::acquire(&guard_dir) {
+        Ok(guard) => guard,
+        Err(_) => {
+            // DR-008: second launch signals the running instance and exits cleanly.
+            SingleInstanceGuard::wake_existing(&guard_dir);
+            return Ok(());
+        }
+    };
+
+    let backend: Box<dyn AudioBackend> =
+        if std::env::var("NOISEX_USE_MOCK_AUDIO").ok().as_deref() == Some("1") {
+            Box::new(MockAudioBackend::default_desktop_setup())
+        } else {
+            Box::new(CpalAudioBackend::new())
+        };
     let engine = EngineController::spawn(backend, cfg_path);
 
     let options = eframe::NativeOptions {
@@ -44,6 +62,11 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "noiseX",
         options,
-        Box::new(move |_cc| Ok(Box::new(MainCompactWindow::new(engine)))),
+        Box::new(move |cc| {
+            theme::apply_studio_dark_theme(&cc.egui_ctx);
+            let mut window = MainCompactWindow::new(engine);
+            window.set_instance_guard(instance_guard);
+            Ok(Box::new(window))
+        }),
     )
 }

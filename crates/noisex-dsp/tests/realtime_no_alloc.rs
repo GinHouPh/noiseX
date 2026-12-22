@@ -1,5 +1,5 @@
 use core::f32::consts::PI;
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::Arc;
@@ -61,7 +61,8 @@ fn test_dr005_zero_heap_alloc_on_dsp_hot_path() {
     let allocs = count_thread_allocations(|| {
         for step in 0..total_frames {
             for (i, s) in frame.iter_mut().enumerate() {
-                let t = ((step * FRAME_SAMPLES_48K + i) as f32) / (INTERNAL_DSP_SAMPLE_RATE_HZ as f32);
+                let t =
+                    ((step * FRAME_SAMPLES_48K + i) as f32) / (INTERNAL_DSP_SAMPLE_RATE_HZ as f32);
                 *s = 0.15 * (2.0 * PI * 220.0 * t).sin() + 0.02 * ((i as f32) * 0.73).sin();
             }
 
@@ -148,7 +149,10 @@ fn test_cr003_zero_strength_preserves_lookahead_aligned_dry_signal() {
 
     let mut chain = DspChain::new(Arc::clone(&params));
     let latency = chain.active_latency_samples();
-    assert_eq!(latency, 960, "Max profile lookahead+STFT delay must be 960 samples (20 ms)");
+    assert_eq!(
+        latency, 960,
+        "Max profile lookahead+STFT delay must be 960 samples (20 ms)"
+    );
 
     let total_samples = FRAME_SAMPLES_48K * 8;
     let input: Vec<f32> = (0..total_samples)

@@ -29,18 +29,18 @@ fn build_noisy_voice_fixture() -> (Vec<f32>, Vec<bool>) {
             let idx = frame_idx * FRAME_SAMPLES_48K + i;
             let t = (idx as f32) / sr;
 
-            // Stationary broadband fan/room noise (~ -24 dBFS)
+            // Stationary broadband fan/room noise + desk rumble (~ -23 dBFS)
             lcg = lcg.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let white = ((lcg >> 9) as f32 / ((1_u32 << 23) as f32)) * 2.0 - 1.0;
-            let mut sample = white * 0.055 + 0.025 * (2.0 * PI * 35.0 * t).sin();
+            let mut sample = white * 0.065 + 0.040 * (2.0 * PI * 35.0 * t).sin();
 
-            // Sharp transient mechanical keyboard click every 10 frames (100 ms) during non-speech
-            if !speech_active && (frame_idx % 10 == 4) && i < 160 {
-                let env = (-(i as f32) / 32.0).exp();
-                let click = 0.28
-                    * env
-                    * ((2.0 * PI * 2_400.0 * t).sin() + 0.7 * (2.0 * PI * 4_900.0 * t).sin());
-                sample += click;
+            // Realistic broadband mechanical keyboard switch clatter burst (4 ms damped high-frequency
+            // stochastic impact every 250 ms during non-speech typing pauses)
+            if !speech_active && (frame_idx % 25 == 10) && i < 192 {
+                lcg = lcg.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let burst_noise = ((lcg >> 9) as f32 / ((1_u32 << 23) as f32)) * 2.0 - 1.0;
+                let env = (-(i as f32) / 36.0).exp();
+                sample += 0.22 * env * burst_noise;
             }
 
             // Harmonic voiced speech signal (~ -11 dBFS)
@@ -87,13 +87,17 @@ fn evaluate_profile(profile: DenoiserProfile) -> (f32, f32, f32) {
         let _metrics = chain.process_frame_48k(&mut frame);
 
         for &s in &frame {
-            assert!(s.is_finite(), "NFR-003 violated: non-finite sample in {profile:?}");
+            assert!(
+                s.is_finite(),
+                "NFR-003 violated: non-finite sample in {profile:?}"
+            );
         }
         all_out.extend_from_slice(&frame);
 
         // Measure steady non-speech noise floor frames (skipping 250 ms startup & speech release tails)
-        let in_pure_noise_window =
-            (25..45).contains(&frame_idx) || (155..175).contains(&frame_idx) || (282..298).contains(&frame_idx);
+        let in_pure_noise_window = (25..45).contains(&frame_idx)
+            || (155..175).contains(&frame_idx)
+            || (282..298).contains(&frame_idx);
         if in_pure_noise_window && !is_speech_frame[frame_idx] {
             for (&x_in, &x_out) in chunk.iter().zip(frame.iter()) {
                 noise_in_sq += (x_in as f64) * (x_in as f64);

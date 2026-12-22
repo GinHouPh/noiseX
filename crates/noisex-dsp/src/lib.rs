@@ -1,15 +1,18 @@
 #![forbid(unsafe_code)]
 
+pub mod chain;
 pub mod denoiser;
+pub mod dfnet3;
 pub mod filters;
 pub mod metrics;
 
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+pub use chain::DspChain;
 pub use denoiser::{DenoiserStage, EcoDenoiserStage};
+pub use dfnet3::MaxDenoiserStage;
 pub use filters::{
     sanitize_dsp_params, sanitize_sample, HighPassFilter, SoftLimiter, VadNoiseGate,
     DENORMAL_FLUSH_THRESHOLD, HARD_PEAK_CEILING_LINEAR,
@@ -30,14 +33,14 @@ pub const fn crate_boundary_id() -> &'static str {
     "noisex-dsp"
 }
 
-/// User-selected neural voice-isolation profile (`ADR-003`).
+/// User-selected neural voice-isolation profile (`ADR-003`, `ADR-008`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum DenoiserProfile {
     /// Ultra-low CPU pure-Rust RNNoise (`nnnoiseless`), 10 ms frame.
     #[default]
     Eco,
-    /// Maximum stationary and transient isolation (`DeepFilterNet3` via `tract-onnx`).
+    /// Maximum stationary and transient isolation (`MaxDenoiserStage` Zero-Alloc Hybrid Deep-Filter).
     Max,
 }
 
@@ -167,68 +170,6 @@ impl Default for AudioMetrics {
             peak_dbfs: -96.0,
             vad_speech_prob: 0.0,
         }
-    }
-}
-
-/// 48 kHz Hybrid DSP Chain (`80 Hz HPF -> Neural Denoiser -> VAD Gate -> Soft Limiter`).
-/// Full `Max` (`DeepFilterNet3`), `CR-003` wet/dry delay line, and `5 ms` Bypass crossfade land in `TASK-007`.
-pub struct DspChain {
-    params: Arc<AtomicDspParams>,
-    hpf: HighPassFilter,
-    eco: EcoDenoiserStage,
-    gate: VadNoiseGate,
-    limiter: SoftLimiter,
-    raw_in_copy: [f32; FRAME_SAMPLES_48K],
-}
-
-impl DspChain {
-    /// Constructs a pre-allocated 48 kHz DSP chain reading from `params`.
-    pub fn new(params: Arc<AtomicDspParams>) -> Self {
-        let snap = params.snapshot();
-        Self {
-            params,
-            hpf: HighPassFilter::new_48k(snap.hpf_cutoff_hz),
-            eco: EcoDenoiserStage::new(),
-            gate: VadNoiseGate::new_48k(snap.vad_gate_threshold_dbfs),
-            limiter: SoftLimiter::new(snap.limiter_ceiling_dbfs),
-            raw_in_copy: [0.0; FRAME_SAMPLES_48K],
-        }
-    }
-
-    /// Pre-warms thread-local FFT buffers on the audio worker thread before real-time processing (`DR-005`).
-    pub fn warm_up_current_thread(&mut self) {
-        self.eco.warm_up_current_thread();
-    }
-
-    /// Processes a single 10 ms (`480`-sample) 48 kHz frame in-place (`DR-005`, `DR-007`).
-    pub fn process_frame_48k(&mut self, frame: &mut [f32; FRAME_SAMPLES_48K]) -> AudioMetrics {
-        for (dst, &src) in self.raw_in_copy.iter_mut().zip(frame.iter()) {
-            *dst = sanitize_sample(src);
-        }
-
-        let snap = self.params.snapshot();
-        if snap.bypass {
-            self.limiter.set_ceiling_dbfs(snap.limiter_ceiling_dbfs);
-            self.limiter.process_in_place(frame);
-            return compute_frame_metrics(&self.raw_in_copy, frame, 0.0);
-        }
-
-        if snap.hpf_enabled {
-            self.hpf.set_cutoff_hz(snap.hpf_cutoff_hz);
-            self.hpf.process_in_place(frame);
-        }
-
-        let vad_prob = self.eco.process_frame_48k(frame);
-
-        if snap.vad_gate_enabled {
-            self.gate.set_threshold_dbfs(snap.vad_gate_threshold_dbfs);
-            self.gate.process_in_place(frame);
-        }
-
-        self.limiter.set_ceiling_dbfs(snap.limiter_ceiling_dbfs);
-        self.limiter.process_in_place(frame);
-
-        compute_frame_metrics(&self.raw_in_copy, frame, vad_prob)
     }
 }
 

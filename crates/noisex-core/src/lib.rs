@@ -3,6 +3,7 @@
 pub mod config;
 pub mod engine;
 pub mod error;
+pub mod pipeline;
 pub mod routing;
 pub mod telemetry;
 
@@ -13,8 +14,9 @@ pub use config::{
 };
 pub use engine::{EngineController, EngineHandle, MIC_MONITOR_TIMEOUT_SECS};
 pub use error::{EngineError, EngineErrorCode};
+pub use pipeline::{AudioPipeline, AudioPipelineHandle};
 pub use routing::RoutingValidator;
-pub use telemetry::{EngineTelemetrySnapshot, PipelineTelemetry};
+pub use telemetry::{EngineTelemetrySnapshot, LivePipelineTelemetry, PipelineTelemetry};
 
 /// Returns the canonical crate boundary identifier for workspace DAG verification.
 pub const fn crate_boundary_id() -> &'static str {

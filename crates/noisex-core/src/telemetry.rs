@@ -1,3 +1,6 @@
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+
+use noisex_dsp::AtomicF32;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{MicMonitorStatus, PipelineId, PipelineStatus, RoutingValidation};
@@ -35,6 +38,94 @@ impl PipelineTelemetry {
             sample_rate_in_hz: 0,
             sample_rate_out_hz: 0,
             xrun_count: 0,
+        }
+    }
+}
+
+/// Wait-free live telemetry cell updated by MMCSS DSP workers (`DR-005`) and read by the GUI.
+#[derive(Debug)]
+pub struct LivePipelineTelemetry {
+    status_code: AtomicU32,
+    pub input_rms_dbfs: AtomicF32,
+    pub output_rms_dbfs: AtomicF32,
+    pub attenuation_db: AtomicF32,
+    pub vad_speech_prob: AtomicF32,
+    pub estimated_latency_ms: AtomicF32,
+    pub dsp_rtf: AtomicF32,
+    pub drift_ppm: AtomicF32,
+    pub sample_rate_in_hz: AtomicU32,
+    pub sample_rate_out_hz: AtomicU32,
+    pub xrun_count: AtomicU64,
+}
+
+const fn encode_status(status: PipelineStatus) -> u32 {
+    match status {
+        PipelineStatus::Stopped => 0,
+        PipelineStatus::Starting => 1,
+        PipelineStatus::Running => 2,
+        PipelineStatus::Bypassed => 3,
+        PipelineStatus::DegradedDeviceLost => 4,
+        PipelineStatus::Error => 5,
+    }
+}
+
+const fn decode_status(code: u32) -> PipelineStatus {
+    match code {
+        1 => PipelineStatus::Starting,
+        2 => PipelineStatus::Running,
+        3 => PipelineStatus::Bypassed,
+        4 => PipelineStatus::DegradedDeviceLost,
+        5 => PipelineStatus::Error,
+        _ => PipelineStatus::Stopped,
+    }
+}
+
+impl Default for LivePipelineTelemetry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LivePipelineTelemetry {
+    /// Creates a live telemetry cell in `Stopped` state at `-96.0 dBFS` silence floor.
+    pub fn new() -> Self {
+        Self {
+            status_code: AtomicU32::new(encode_status(PipelineStatus::Stopped)),
+            input_rms_dbfs: AtomicF32::new(-96.0),
+            output_rms_dbfs: AtomicF32::new(-96.0),
+            attenuation_db: AtomicF32::new(0.0),
+            vad_speech_prob: AtomicF32::new(0.0),
+            estimated_latency_ms: AtomicF32::new(0.0),
+            dsp_rtf: AtomicF32::new(0.0),
+            drift_ppm: AtomicF32::new(0.0),
+            sample_rate_in_hz: AtomicU32::new(0),
+            sample_rate_out_hz: AtomicU32::new(0),
+            xrun_count: AtomicU64::new(0),
+        }
+    }
+
+    /// Atomically stores pipeline lifecycle `status`.
+    #[inline]
+    pub fn set_status(&self, status: PipelineStatus) {
+        self.status_code
+            .store(encode_status(status), Ordering::Relaxed);
+    }
+
+    /// Builds an owned `PipelineTelemetry` snapshot for `pipeline_id`.
+    pub fn snapshot(&self, pipeline_id: PipelineId) -> PipelineTelemetry {
+        PipelineTelemetry {
+            pipeline_id,
+            status: decode_status(self.status_code.load(Ordering::Relaxed)),
+            input_rms_dbfs: self.input_rms_dbfs.load(),
+            output_rms_dbfs: self.output_rms_dbfs.load(),
+            attenuation_db: self.attenuation_db.load(),
+            vad_speech_prob: self.vad_speech_prob.load(),
+            estimated_latency_ms: self.estimated_latency_ms.load(),
+            dsp_rtf: self.dsp_rtf.load(),
+            drift_ppm: self.drift_ppm.load(),
+            sample_rate_in_hz: self.sample_rate_in_hz.load(Ordering::Relaxed),
+            sample_rate_out_hz: self.sample_rate_out_hz.load(Ordering::Relaxed),
+            xrun_count: self.xrun_count.load(Ordering::Relaxed),
         }
     }
 }

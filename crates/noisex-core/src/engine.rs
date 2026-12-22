@@ -2,7 +2,7 @@ use core::sync::atomic::Ordering;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use noisex_audio::{AudioBackend, AudioBackendError, AudioEndpointInfo};
 use noisex_dsp::{AtomicDspParams, DenoiserProfile};
@@ -12,6 +12,7 @@ use crate::config::{
     PipelineEndpointConfig, PipelineId, PipelineMode, PipelineStatus, RxChannelMode,
 };
 use crate::error::{EngineError, EngineErrorCode};
+use crate::monitor::MicMonitorController;
 use crate::pipeline::{AudioPipeline, AudioPipelineHandle};
 use crate::routing::RoutingValidator;
 use crate::telemetry::EngineTelemetrySnapshot;
@@ -26,6 +27,9 @@ struct ControllerState {
     telemetry: EngineTelemetrySnapshot,
     ui_visible: bool,
     pipelines: HashMap<PipelineId, AudioPipelineHandle>,
+    monitor: MicMonitorController,
+    degraded_since: HashMap<PipelineId, Instant>,
+    last_reconnect_attempt: HashMap<PipelineId, Instant>,
 }
 
 /// Orchestrator managing dual-pipeline lifecycles, `RoutingValidator`, `MicMonitor`, and `ConfigStore`.
@@ -63,6 +67,9 @@ impl EngineController {
             telemetry,
             ui_visible: true,
             pipelines: HashMap::new(),
+            monitor: MicMonitorController::new(),
+            degraded_since: HashMap::new(),
+            last_reconnect_attempt: HashMap::new(),
         };
 
         EngineHandle {
@@ -148,6 +155,7 @@ impl EngineHandle {
             handle.stop();
         }
         let mut guard = self.lock_state()?;
+        guard.monitor.stop();
         guard.telemetry.outbound_tx.status = PipelineStatus::Stopped;
         guard.telemetry.inbound_rx.status = PipelineStatus::Stopped;
         guard.telemetry.mic_monitor_status = MicMonitorStatus::Off;
@@ -298,6 +306,7 @@ impl EngineHandle {
     ) -> Result<(), EngineError> {
         let mut guard = self.lock_state()?;
         if !enabled {
+            guard.monitor.stop();
             guard.telemetry.mic_monitor_status = MicMonitorStatus::Off;
             guard.telemetry.mic_monitor_remaining_secs = 0.0;
             return Ok(());
@@ -322,6 +331,40 @@ impl EngineHandle {
         })?;
 
         RoutingValidator::validate(&guard.config, Some(&target), &guard.endpoints)?;
+
+        // Start the real monitor tee pipeline (TX input -> monitor playback output, WF-002).
+        let tx_input = guard
+            .config
+            .outbound_tx
+            .input_device
+            .clone()
+            .ok_or_else(|| {
+                EngineError::new(
+                    EngineErrorCode::ErrMonitorOpenFailed,
+                    "Could not start Mic Test: no microphone device selected.",
+                )
+            })?;
+        let monitor_pair = PipelineEndpointConfig {
+            input_device: Some(tx_input),
+            output_device: Some(target.clone()),
+            preferred_buffer_frames: guard.config.outbound_tx.preferred_buffer_frames,
+        };
+        let catalog = guard.endpoints.clone();
+        guard
+            .monitor
+            .start(
+                Arc::clone(&self.backend),
+                &monitor_pair,
+                &catalog,
+                Arc::clone(&self.dsp_atomics),
+            )
+            .map_err(|_| {
+                EngineError::new(
+                    EngineErrorCode::ErrMonitorOpenFailed,
+                    "Could not start Mic Test on the selected playback device.",
+                )
+            })?;
+
         guard.telemetry.mic_monitor_status = MicMonitorStatus::Active;
         guard.telemetry.mic_monitor_remaining_secs = MIC_MONITOR_TIMEOUT_SECS;
         Ok(())
@@ -332,6 +375,7 @@ impl EngineHandle {
         if let Ok(mut guard) = self.state.lock() {
             guard.ui_visible = visible;
             if !visible && guard.telemetry.mic_monitor_status == MicMonitorStatus::Active {
+                guard.monitor.stop();
                 guard.telemetry.mic_monitor_status = MicMonitorStatus::Off;
                 guard.telemetry.mic_monitor_remaining_secs = 0.0;
             }
@@ -344,6 +388,7 @@ impl EngineHandle {
             if guard.telemetry.mic_monitor_status == MicMonitorStatus::Active {
                 let next = guard.telemetry.mic_monitor_remaining_secs - elapsed.as_secs_f32();
                 if next <= 0.0 {
+                    guard.monitor.stop();
                     guard.telemetry.mic_monitor_status = MicMonitorStatus::Off;
                     guard.telemetry.mic_monitor_remaining_secs = 0.0;
                     guard.telemetry.active_warning_banner =
@@ -357,6 +402,7 @@ impl EngineHandle {
 
     /// Returns a snapshot of live engine telemetry (`contracts/api_contracts.md`).
     pub fn read_telemetry_snapshot(&self) -> EngineTelemetrySnapshot {
+        self.poll_hotplug_reconnects();
         let guard = match self.state.lock() {
             Ok(g) => g,
             Err(_) => return EngineTelemetrySnapshot::default(),
@@ -454,6 +500,99 @@ impl EngineHandle {
         } else {
             state.telemetry.inbound_rx.status
         };
+    }
+
+    /// Hot-plug reconnect supervisor tick (`WF-001`, `DR-009`, `NFR-008`): driven from
+    /// `read_telemetry_snapshot` (GUI polls at 2–60 Hz). Detects `degraded_device_lost` pipelines,
+    /// retries restart at most every 500 ms once endpoints reappear, and gives up after 5 minutes.
+    fn poll_hotplug_reconnects(&self) {
+        let mut guard = match self.state.lock() {
+            Ok(g) => g,
+            Err(_) => return,
+        };
+
+        // Monitor pipeline fault -> force monitor off (never resurrect self-test unexpectedly).
+        let monitor_degraded = guard.monitor.telemetry().is_some_and(|t| {
+            t.snapshot(PipelineId::OutboundTx).status == PipelineStatus::DegradedDeviceLost
+        });
+        if monitor_degraded {
+            guard.monitor.stop();
+            guard.telemetry.mic_monitor_status = MicMonitorStatus::Off;
+            guard.telemetry.mic_monitor_remaining_secs = 0.0;
+            guard.telemetry.active_warning_banner =
+                Some("Mic Test device disconnected.".to_string());
+        }
+
+        let degraded_ids: Vec<PipelineId> = guard
+            .pipelines
+            .iter()
+            .filter_map(|(pid, h)| {
+                (h.telemetry().snapshot(*pid).status == PipelineStatus::DegradedDeviceLost)
+                    .then_some(*pid)
+            })
+            .collect();
+
+        // Clear stale tracking for pipelines that recovered or were manually stopped.
+        guard
+            .degraded_since
+            .retain(|pid, _| degraded_ids.contains(pid));
+        guard
+            .last_reconnect_attempt
+            .retain(|pid, _| degraded_ids.contains(pid));
+
+        if degraded_ids.is_empty() {
+            return;
+        }
+
+        let now = Instant::now();
+        for pid in degraded_ids {
+            guard.telemetry.active_warning_banner = Some(
+                "Audio device disconnected — waiting to auto-reconnect when plugged back in."
+                    .to_string(),
+            );
+
+            let since = *guard.degraded_since.entry(pid).or_insert(now);
+            if now.duration_since(since) > Duration::from_secs(300) {
+                if let Some(handle) = guard.pipelines.remove(&pid) {
+                    handle.stop();
+                }
+                guard.degraded_since.remove(&pid);
+                guard.last_reconnect_attempt.remove(&pid);
+                match pid {
+                    PipelineId::OutboundTx => {
+                        guard.telemetry.outbound_tx.status = PipelineStatus::Stopped
+                    }
+                    PipelineId::InboundRx => {
+                        guard.telemetry.inbound_rx.status = PipelineStatus::Stopped
+                    }
+                }
+                continue;
+            }
+
+            let due = guard
+                .last_reconnect_attempt
+                .get(&pid)
+                .is_none_or(|t| now.duration_since(*t) >= Duration::from_millis(500));
+            if !due {
+                continue;
+            }
+            guard.last_reconnect_attempt.insert(pid, now);
+
+            if let Ok(fresh) = self.backend.list_endpoints(None) {
+                guard.endpoints = fresh;
+            }
+            if RoutingValidator::validate(&guard.config, None, &guard.endpoints).is_err() {
+                continue;
+            }
+
+            // Spawn replacement first; inserting replaces (and drops/stops) the degraded handle.
+            if self.spawn_pipeline_locked(&mut guard, pid).is_ok() {
+                guard.degraded_since.remove(&pid);
+                guard.last_reconnect_attempt.remove(&pid);
+                guard.telemetry.active_warning_banner = None;
+                Self::refresh_stored_statuses(&mut guard, &self.dsp_atomics);
+            }
+        }
     }
 
     fn lock_state(&self) -> Result<std::sync::MutexGuard<'_, ControllerState>, EngineError> {

@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-22T18:41:18Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-22T19:00:04Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -52,6 +52,6 @@ _Generated 2026-12-22T18:41:18Z by specs.sh status --write. Do not edit by hand.
 | TASK-021 | Implement `EngineHandle::set_tx_mute` (`DR-010`), TX-mute DSP atomic, and hotkey/login config fields (`CR-004`) | done | TASK-018 |
 | TASK-022 | Register rebindable global hotkeys and opt-in `--minimized` login auto-launch in `noisex-app` (`CR-004`) | done | TASK-021 |
 | TASK-023 | Integrate Slice `S-004`/`S-005` hotkeys & login-launch E2E tests (`FLOW-006`) | done | TASK-021, TASK-022 |
-| TASK-024 | Document R2 hotkeys/auto-start in `README.md` and run Slice `S-004`/`S-005` demo (`demo_s004.ps1`) | todo | TASK-023 |
+| TASK-024 | Document R2 hotkeys/auto-start in `README.md` and run Slice `S-004`/`S-005` demo (`demo_s004.ps1`) | done | TASK-023 |
 | TASK-025 | Studio Dark Evolved reskin — gradient canvas, circular Suppression dial, and Eco/Max/Bypass + endpoint cards (`CR-006`, `S-006`) | todo | TASK-022 |
 <!-- END DERIVED -->

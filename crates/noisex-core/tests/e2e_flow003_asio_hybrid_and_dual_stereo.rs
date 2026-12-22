@@ -123,24 +123,24 @@ fn test_flow003_asio_hybrid_input_to_wasapi_cable_and_dual_stereo_panning_preser
     ));
 
     // DualStereo panning: speech ONLY on Left must stay panned Left on headphones.
-    let mut stereo_in = Vec::with_capacity(480 * 40 * 2);
-    for s in sine_mono(480 * 40, 500.0) {
-        stereo_in.push(s);
-        stereo_in.push(0.0);
-    }
-    mock.pump_synthetic_input("wasapi-cable-b-capture", &stereo_in);
-
-    // Collect ~600 ms of rendered stereo and measure per-channel RMS on the settled tail.
+    // Feed continuously (realtime-paced) while collecting rendered stereo.
     let mut collected: Vec<f32> = Vec::new();
     let mut chunk = vec![0.0_f32; 480 * 2];
     let t0 = Instant::now();
     while t0.elapsed() < Duration::from_millis(600) {
+        let mut stereo_in = Vec::with_capacity(480 * 2);
+        for s in sine_mono(480, 500.0) {
+            stereo_in.push(s);
+            stereo_in.push(0.0);
+        }
+        mock.pump_synthetic_input("wasapi-cable-b-capture", &stereo_in);
         mock.pull_synthetic_output("wasapi-headphones-default", &mut chunk);
         collected.extend_from_slice(&chunk);
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(!collected.is_empty());
-    let tail_start = collected.len() / 2;
+    // Measure after the first 250 ms (pipeline latency + prefill settle).
+    let tail_start = (collected.len() / 60) * 25;
     let tail = &collected[tail_start..];
     let left_rms = channel_rms(tail, 2, 0);
     let right_rms = channel_rms(tail, 2, 1);

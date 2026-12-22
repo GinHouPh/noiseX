@@ -1,12 +1,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use noisex_audio::{
-    AudioBackend, AudioEndpointInfo, AudioHostKind, EndpointDirection, MockAudioBackend,
-};
+use noisex_audio::{AudioBackend, AudioEndpointInfo, MockAudioBackend};
 use noisex_core::{
     AppConfig, EndpointRef, EngineController, PipelineEndpointConfig, PipelineId, PipelineMode,
-    PipelineStatus, RxChannelMode,
+    PipelineStatus,
 };
 
 const PI_F32: f32 = core::f32::consts::PI;
@@ -52,21 +50,6 @@ fn poll_pull_until_nonzero<F: FnMut(&mut [f32])>(
             return false;
         }
         std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
-fn channel_rms(interleaved: &[f32], channels: usize, channel: usize) -> f32 {
-    let mut sum_sq = 0.0_f64;
-    let mut count = 0_u64;
-    for frame in interleaved.chunks_exact(channels) {
-        let v = frame[channel] as f64;
-        sum_sq += v * v;
-        count += 1;
-    }
-    if count == 0 {
-        0.0
-    } else {
-        (sum_sq / (count as f64)).sqrt() as f32
     }
 }
 

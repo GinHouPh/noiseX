@@ -12,6 +12,7 @@ window that minimizes to the Windows system tray.
 - **Feedback Loop Guard:** invalid routings (single-cable bidirectional, monitor
   loopback, multiple ASIO drivers) are blocked before audio ever starts
 - **"Test Mic":** one-click self-audition with 60-second auto-shutoff
+- **Keyboard shortcuts (R2):** rebindable global hotkeys for Bypass and TX Mute, plus opt-in "Start with Windows" minimized-to-tray login launch
 - **Privacy by design:** no network sockets, and live-call audio is never written to disk
 
 ## Requirements
@@ -80,9 +81,30 @@ Feedback Loop Guard will block it):
 
 Closing the window (`X`) hides noiseX to the system tray — processing continues at
 0% GPU. Right-click the tray icon for **Open noiseX**, **Bypass Noise Cancellation**,
-**Start / Stop Engine**, and **Quit noiseX**. Only one instance runs at a time;
+**Mute TX**, **Start / Stop Engine**, and **Quit noiseX**. Only one instance runs at a time;
 launching noiseX again simply restores the existing window. Unplugging a USB device
 mid-call degrades only the affected direction; replugging auto-recovers within seconds.
+
+## Keyboard Shortcuts
+
+Global hotkeys work while any call app has focus (rebindable in the Advanced drawer;
+empty = unbound; conflicts show a non-blocking banner and keep the previous binding):
+
+| Shortcut (default) | Action |
+|---|---|
+| `Ctrl+Alt+B` | Toggle Bypass Mode (dry/unprocessed A/B) |
+| `Ctrl+Alt+M` | Toggle TX Mute (callers hear silence; RX unaffected) |
+
+TX Mute keeps the pipeline running and overrides Bypass — callers hear nothing from
+your microphone until you unmute, while you still hear them normally.
+
+## Start with Windows
+
+Enable **Start with Windows (minimized to tray)** in the Advanced drawer to launch
+noiseX automatically at sign-in, hidden in the tray (per-user `HKCU\...\Run` entry
+with `--minimized`; disabling the checkbox removes it). If **auto-start pipelines**
+is on in `config.toml`, your last pipeline mode also starts automatically; otherwise
+noiseX waits in the tray until you press Start.
 
 ## CLI (`noisex-cli`)
 

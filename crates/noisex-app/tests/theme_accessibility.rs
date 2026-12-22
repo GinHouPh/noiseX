@@ -50,6 +50,58 @@ fn test_nfr010_theme_text_tokens_meet_wcag_aa_contrast() {
 }
 
 #[test]
+fn test_cr006_evolved_tokens_meet_wcag_aa_contrast() {
+    // Every text-on-surface pair involving the new Evolved tokens (CR-006).
+    for (label, fg, bg) in [
+        (
+            "text_primary on gradient_start",
+            DesignTokens::TEXT_PRIMARY,
+            DesignTokens::BG_GRADIENT_START,
+        ),
+        (
+            "text_primary on gradient_end",
+            DesignTokens::TEXT_PRIMARY,
+            DesignTokens::BG_GRADIENT_END,
+        ),
+        (
+            "text_muted on gradient_start",
+            DesignTokens::TEXT_MUTED,
+            DesignTokens::BG_GRADIENT_START,
+        ),
+        (
+            "text_muted on surface_elevated",
+            DesignTokens::TEXT_MUTED,
+            DesignTokens::SURFACE_ELEVATED,
+        ),
+    ] {
+        let ratio = contrast_ratio(fg, bg);
+        assert!(
+            ratio >= 4.5,
+            "CR-006 WCAG AA violated for {label}: contrast {ratio:.2}:1 < 4.5:1"
+        );
+    }
+    // Dial arc endpoints are non-text indicators: >= 3.0:1 on the dial track surface.
+    for (label, fg) in [
+        ("dial_arc_start", DesignTokens::DIAL_ARC_START),
+        ("dial_arc_end", DesignTokens::DIAL_ARC_END),
+    ] {
+        let ratio = contrast_ratio(fg, DesignTokens::SURFACE_CARD);
+        assert!(
+            ratio >= 3.0,
+            "CR-006 non-text contrast violated for {label}: {ratio:.2}:1 < 3.0:1"
+        );
+    }
+    // Evolved geometry tokens.
+    assert_eq!(DesignTokens::RADIUS_LG, 16.0);
+    assert_eq!(DesignTokens::RADIUS_PILL, 999.0);
+    assert_eq!(
+        DesignTokens::BG_GRADIENT_START,
+        DesignTokens::SURFACE_ELEVATED
+    );
+    assert_eq!(DesignTokens::BG_GRADIENT_END, DesignTokens::BG_CANVAS);
+}
+
+#[test]
 fn test_theme_application_to_egui_context_does_not_panic() {
     let ctx = eframe::egui::Context::default();
     apply_studio_dark_theme(&ctx);

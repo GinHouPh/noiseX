@@ -247,6 +247,9 @@ impl eframe::App for MainCompactWindow {
         }
 
         egui::CentralPanel::default().show(root_ui, |ui| {
+            // Decorative gradient canvas (CR-006); opaque cards draw above it,
+            // so no text ever sits directly on the gradient.
+            crate::theme::paint_vertical_gradient(ui.painter(), ui.max_rect());
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.heading(strings::APP_TITLE);
 
@@ -275,7 +278,12 @@ impl eframe::App for MainCompactWindow {
                 );
                 self.merge_panel_err(err);
 
-                let err = crate::panels::dsp_card::draw(ui, &self.engine, &mut self.config_draft);
+                let err = crate::panels::dsp_card::draw(
+                    ui,
+                    &self.engine,
+                    &mut self.config_draft,
+                    &self.telemetry.clone(),
+                );
                 self.merge_panel_err(err);
 
                 let monitor_out = self.config_draft.mic_monitor_output.clone();

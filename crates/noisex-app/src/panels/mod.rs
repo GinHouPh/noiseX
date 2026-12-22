@@ -4,3 +4,4 @@ pub mod footer;
 pub mod header;
 pub mod meters_strip;
 pub mod routing_card;
+pub mod suppression_dial;

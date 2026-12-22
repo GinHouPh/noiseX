@@ -1,13 +1,16 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod backend;
+pub mod cpal_backend;
 pub mod mmcss;
 pub mod mock;
 
 pub use backend::{
-    detect_virtual_cable_group, AudioBackend, AudioBackendError, AudioEndpointInfo, AudioHostKind,
-    EndpointDirection,
+    detect_virtual_cable_group, ActiveStreamHandle, AudioBackend, AudioBackendError,
+    AudioEndpointInfo, AudioHostKind, EndpointDirection, InputSamplesCallback,
+    NegotiatedStreamInfo, OutputRenderCallback, StreamErrorCallback, StreamOpenParams,
 };
+pub use cpal_backend::CpalAudioBackend;
 pub use mmcss::MmcssGuard;
 pub use mock::MockAudioBackend;
 

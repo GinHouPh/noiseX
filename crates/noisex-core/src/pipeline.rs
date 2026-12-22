@@ -71,6 +71,7 @@ impl AudioPipeline {
         catalog: &[AudioEndpointInfo],
         params: Arc<AtomicDspParams>,
         rx_mode: RxChannelMode,
+        apply_tx_mute: bool,
     ) -> Result<AudioPipelineHandle, EngineError> {
         let in_ref = pair.input_device.as_ref().ok_or_else(missing_device)?;
         let out_ref = pair.output_device.as_ref().ok_or_else(missing_device)?;
@@ -210,6 +211,7 @@ impl AudioPipeline {
                     out_sr,
                     negotiated_in.buffer_frames,
                     negotiated_out.buffer_frames,
+                    apply_tx_mute && matches!(pipeline_id, PipelineId::OutboundTx),
                 );
             })
             .map_err(|e| {
@@ -247,6 +249,7 @@ fn run_worker(
     out_sr: u32,
     in_buffer_frames: u32,
     out_buffer_frames: u32,
+    apply_tx_mute: bool,
 ) {
     let mut chain_l = DspChain::new(Arc::clone(&params));
     chain_l.warm_up_current_thread();
@@ -347,10 +350,19 @@ fn run_worker(
                 let mut mono = [0.0_f32; FRAME_SAMPLES_48K];
                 mono.copy_from_slice(&frame_fifo[offset..(offset + FRAME_SAMPLES_48K)]);
                 let m = chain_l.process_frame_48k(&mut mono);
+                // DR-010: TX Mute renders silence regardless of bypass blend.
+                let frame_muted = apply_tx_mute && params.tx_mute.load(Ordering::Relaxed);
+                if frame_muted {
+                    mono.fill(0.0);
+                }
                 out_fifo.extend_from_slice(&mono);
                 (
                     m.input_rms_dbfs,
-                    m.output_rms_dbfs,
+                    if frame_muted {
+                        -96.0
+                    } else {
+                        m.output_rms_dbfs
+                    },
                     m.attenuation_db,
                     m.vad_speech_prob,
                 )
@@ -366,13 +378,22 @@ fn run_worker(
                     .as_mut()
                     .expect("right DSP chain present in DualStereo")
                     .process_frame_48k(&mut right);
+                let frame_muted = apply_tx_mute && params.tx_mute.load(Ordering::Relaxed);
+                if frame_muted {
+                    left.fill(0.0);
+                    right.fill(0.0);
+                }
                 for i in 0..FRAME_SAMPLES_48K {
                     out_fifo.push(left[i]);
                     out_fifo.push(right[i]);
                 }
                 (
                     0.5 * (ml.input_rms_dbfs + mr.input_rms_dbfs),
-                    0.5 * (ml.output_rms_dbfs + mr.output_rms_dbfs),
+                    if frame_muted {
+                        -96.0
+                    } else {
+                        0.5 * (ml.output_rms_dbfs + mr.output_rms_dbfs)
+                    },
                     0.5 * (ml.attenuation_db + mr.attenuation_db),
                     0.5 * (ml.vad_speech_prob + mr.vad_speech_prob),
                 )

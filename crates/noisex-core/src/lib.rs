@@ -11,7 +11,8 @@ pub mod telemetry;
 pub use config::{
     load_config, save_config, AppConfig, ConfigPaths, DspConfig, EndpointRef, MicMonitorStatus,
     PipelineEndpointConfig, PipelineId, PipelineMode, PipelineStatus, RoutingValidation,
-    RxChannelMode, CURRENT_CONFIG_SCHEMA_VERSION, MAX_CONFIG_FILE_BYTES,
+    RxChannelMode, CURRENT_CONFIG_SCHEMA_VERSION, DEFAULT_HOTKEY_BYPASS, DEFAULT_HOTKEY_TX_MUTE,
+    MAX_CONFIG_FILE_BYTES,
 };
 pub use engine::{EngineController, EngineHandle, MIC_MONITOR_TIMEOUT_SECS};
 pub use error::{EngineError, EngineErrorCode};

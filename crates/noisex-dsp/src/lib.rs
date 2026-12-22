@@ -106,6 +106,10 @@ impl Default for DspParamsSnapshot {
 pub struct AtomicDspParams {
     pub profile_is_max: AtomicBool,
     pub bypass: AtomicBool,
+    /// TX Mute (`DR-010`): when set, the TX pipeline worker renders silence.
+    /// Read directly by `noisex-core`'s pipeline worker (not part of the DSP
+    /// chain snapshot, so RX chains sharing these params are unaffected).
+    pub tx_mute: AtomicBool,
     pub strength: AtomicF32,
     pub hpf_enabled: AtomicBool,
     pub hpf_cutoff_hz: AtomicF32,
@@ -120,6 +124,7 @@ impl Default for AtomicDspParams {
         Self {
             profile_is_max: AtomicBool::new(matches!(snap.profile, DenoiserProfile::Max)),
             bypass: AtomicBool::new(snap.bypass),
+            tx_mute: AtomicBool::new(false),
             strength: AtomicF32::new(snap.suppression_strength),
             hpf_enabled: AtomicBool::new(snap.hpf_enabled),
             hpf_cutoff_hz: AtomicF32::new(snap.hpf_cutoff_hz),

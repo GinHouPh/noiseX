@@ -115,6 +115,7 @@ impl EngineHandle {
         RoutingValidator::validate(&guard.config, mon_ref, &guard.endpoints)?;
 
         self.dsp_atomics.bypass.store(false, Ordering::Relaxed);
+        self.dsp_atomics.tx_mute.store(false, Ordering::Relaxed);
         let desired = desired_pipeline_ids(guard.config.pipeline_mode);
 
         for pid in desired {
@@ -256,6 +257,21 @@ impl EngineHandle {
         if rx_live {
             guard.telemetry.inbound_rx.status = next_status;
         }
+        Ok(())
+    }
+
+    /// Toggles TX Mute (`DR-010`): TX output renders silence while pipelines keep
+    /// running; RX and the Mic Monitor tee are unaffected. Wait-free atomic (`DR-005`).
+    pub fn set_tx_mute(&self, muted: bool) -> Result<(), EngineError> {
+        let guard = self.lock_state()?;
+        let tx_live = guard.pipelines.contains_key(&PipelineId::OutboundTx);
+        if !tx_live {
+            return Err(EngineError::new(
+                EngineErrorCode::ErrPipelineNotRunning,
+                "Start the outbound pipeline before toggling TX Mute.",
+            ));
+        }
+        self.dsp_atomics.tx_mute.store(muted, Ordering::Relaxed);
         Ok(())
     }
 
@@ -456,6 +472,7 @@ impl EngineHandle {
             &guard.endpoints,
             Arc::clone(&self.dsp_atomics),
             guard.config.rx_channel_mode,
+            true,
         )?;
         guard.pipelines.insert(pipeline_id, handle);
         Ok(())

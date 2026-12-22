@@ -103,11 +103,13 @@ fn test_dr010_tx_mute_silences_tx_output_rx_unaffected() {
         Duration::from_secs(3)
     ));
 
-    // DR-010: mute silences TX output (tail after in-flight frames settle).
+    // DR-010: mute silences TX output. Drain pre-mute in-flight audio first
+    // (rings + delay lines), then measure a fresh settled window.
     handle.set_tx_mute(true).expect("mute TX");
-    let collected = collect_tx(&mock, Duration::from_millis(700));
+    let _drained = collect_tx(&mock, Duration::from_millis(700));
+    let collected = collect_tx(&mock, Duration::from_millis(500));
     assert!(!collected.is_empty());
-    let tail_start = (collected.len() / 70) * 35; // discard first ~350 ms
+    let tail_start = (collected.len() / 50) * 10; // discard first ~100 ms
     let tail = &collected[tail_start..];
     let peak = tail.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
     assert!(
@@ -130,8 +132,9 @@ fn test_dr010_tx_mute_silences_tx_output_rx_unaffected() {
 
     // Mute overrides bypassed dry audio too, and unmute restores flow.
     handle.set_bypass(true).expect("bypass on");
-    let collected = collect_tx(&mock, Duration::from_millis(500));
-    let tail_start = (collected.len() / 50) * 25;
+    let _drained = collect_tx(&mock, Duration::from_millis(500));
+    let collected = collect_tx(&mock, Duration::from_millis(400));
+    let tail_start = (collected.len() / 40) * 8;
     let tail = &collected[tail_start..];
     let peak = tail.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
     assert!(
@@ -159,40 +162,50 @@ fn test_hotkey_config_defaults_sanitize_and_duplicate_chord_unbinds_mute() {
     assert_eq!(cfg.hotkey_tx_mute, "Ctrl+Alt+M");
 
     // Unparseable and oversize bindings fall back to defaults; whitespace is trimmed.
-    let mut cfg = AppConfig::default();
-    cfg.hotkey_bypass = "Ctrl++B".to_string();
-    cfg.hotkey_tx_mute = format!("  {}  ", "Ctrl+Alt+".to_string() + &"X".repeat(80));
+    let mut cfg = AppConfig {
+        hotkey_bypass: "Ctrl++B".to_string(),
+        hotkey_tx_mute: format!("  {}  ", "Ctrl+Alt+".to_string() + &"X".repeat(80)),
+        ..Default::default()
+    };
     cfg.sanitize_in_place();
     assert_eq!(cfg.hotkey_bypass, "Ctrl+Alt+B");
     assert_eq!(cfg.hotkey_tx_mute, "Ctrl+Alt+M");
 
-    let mut cfg = AppConfig::default();
-    cfg.hotkey_bypass = "  ctrl+alt+F9 ".to_string();
-    cfg.hotkey_tx_mute = "shift+F4".to_string();
+    let mut cfg = AppConfig {
+        hotkey_bypass: "  ctrl+alt+F9 ".to_string(),
+        hotkey_tx_mute: "shift+F4".to_string(),
+        ..Default::default()
+    };
     cfg.sanitize_in_place();
     assert_eq!(cfg.hotkey_bypass, "ctrl+alt+F9");
     assert_eq!(cfg.hotkey_tx_mute, "shift+F4");
 
     // Duplicate chord (case-insensitive) clears TX Mute to unbound.
-    let mut cfg = AppConfig::default();
-    cfg.hotkey_bypass = "Ctrl+Alt+B".to_string();
-    cfg.hotkey_tx_mute = "ctrl+alt+b".to_string();
+    let mut cfg = AppConfig {
+        hotkey_bypass: "Ctrl+Alt+B".to_string(),
+        hotkey_tx_mute: "ctrl+alt+b".to_string(),
+        ..Default::default()
+    };
     cfg.sanitize_in_place();
     assert_eq!(cfg.hotkey_bypass, "Ctrl+Alt+B");
     assert_eq!(cfg.hotkey_tx_mute, "");
 
     // Empty binding stays unbound (UI "clear to unbound" semantics).
-    let mut cfg = AppConfig::default();
-    cfg.hotkey_tx_mute = String::new();
+    let mut cfg = AppConfig {
+        hotkey_tx_mute: String::new(),
+        ..Default::default()
+    };
     cfg.sanitize_in_place();
     assert_eq!(cfg.hotkey_tx_mute, "");
 
     // Round-trip persists all three new fields.
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("config.toml");
-    let mut cfg = AppConfig::default();
-    cfg.launch_at_login = true;
-    cfg.hotkey_bypass = "Ctrl+Alt+F9".to_string();
+    let cfg = AppConfig {
+        launch_at_login: true,
+        hotkey_bypass: "Ctrl+Alt+F9".to_string(),
+        ..Default::default()
+    };
     save_config(&path, &cfg).expect("save");
     let (loaded, err) = load_config(&path);
     assert!(err.is_none());

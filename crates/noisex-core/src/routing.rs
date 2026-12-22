@@ -115,6 +115,87 @@ impl RoutingValidator {
         Ok(RoutingValidation::Valid)
     }
 
+    /// Validates only the Mic Monitor topology (`DR-002`/`DR-003`). Unlike [`Self::validate`],
+    /// a configured-but-incomplete pipeline pair (e.g. no virtual cable installed yet,
+    /// `FLOW-001` failure branch) is skipped instead of failing with `ERR_MISSING_DEVICE`,
+    /// so `"Test Mic"` still works; complete active pairs keep full loopback protection.
+    pub fn validate_monitor_output(
+        config: &AppConfig,
+        monitor_output: &EndpointRef,
+        endpoints: &[AudioEndpointInfo],
+    ) -> Result<(), EngineError> {
+        let mon_info =
+            Self::resolve_endpoint(monitor_output, EndpointDirection::Output, endpoints)?;
+
+        let mut active_asio_drivers = HashSet::new();
+        let mut capture_groups: Vec<String> = Vec::new();
+
+        // The monitor always sources from the TX input device, so its cable group is
+        // a capture group even when the TX pipeline itself is stopped.
+        if let Some(in_ref) = &config.outbound_tx.input_device {
+            if let Ok(in_info) = Self::resolve_endpoint(in_ref, EndpointDirection::Input, endpoints)
+            {
+                if let Some(g) = Self::cable_group_of(&in_info) {
+                    capture_groups.push(g);
+                }
+            }
+        }
+
+        let tx_active = matches!(
+            config.pipeline_mode,
+            PipelineMode::OutboundOnly | PipelineMode::Bidirectional
+        );
+        let rx_active = matches!(
+            config.pipeline_mode,
+            PipelineMode::InboundOnly | PipelineMode::Bidirectional
+        );
+
+        if tx_active
+            && config.outbound_tx.input_device.is_some()
+            && config.outbound_tx.output_device.is_some()
+        {
+            let (in_info, out_info) =
+                Self::resolve_pair(&config.outbound_tx, endpoints, &mut active_asio_drivers)?;
+            if let Some(g) = Self::cable_group_of(&in_info) {
+                capture_groups.push(g);
+            }
+            if let Some(g) = Self::cable_group_of(&out_info) {
+                capture_groups.push(g);
+            }
+        }
+        if rx_active
+            && config.inbound_rx.input_device.is_some()
+            && config.inbound_rx.output_device.is_some()
+        {
+            let (in_info, _) =
+                Self::resolve_pair(&config.inbound_rx, endpoints, &mut active_asio_drivers)?;
+            if let Some(g) = Self::cable_group_of(&in_info) {
+                capture_groups.push(g);
+            }
+        }
+
+        if let Some(mon_group) = Self::cable_group_of(&mon_info) {
+            if capture_groups.iter().any(|g| g == &mon_group) {
+                return Err(EngineError::new(
+                    EngineErrorCode::ErrFeedbackLoop,
+                    "Selected Mic Test output loops back into an active input virtual cable and was blocked to prevent audio feedback.",
+                ));
+            }
+        }
+
+        if mon_info.host == AudioHostKind::Asio {
+            active_asio_drivers.insert(mon_info.device_id.clone());
+        }
+        if active_asio_drivers.len() > 1 {
+            return Err(EngineError::new(
+                EngineErrorCode::ErrMultipleAsioDrivers,
+                "Windows ASIO allows only one ASIO driver at a time. Pair your ASIO device with a WASAPI virtual cable, or select channels on the same ASIO interface.",
+            ));
+        }
+
+        Ok(())
+    }
+
     /// Maps a validation result into a non-throwing `RoutingValidation` enum for live UI telemetry.
     pub fn classify(
         config: &AppConfig,

@@ -319,18 +319,23 @@ impl EngineHandle {
             ));
         }
 
+        let target = output_override
+            .clone()
+            .or_else(|| guard.config.mic_monitor_output.clone())
+            .ok_or_else(|| {
+                EngineError::new(
+                    EngineErrorCode::ErrMonitorOpenFailed,
+                    "Could not start Mic Test: no playback device selected.",
+                )
+            })?;
+
+        // Validate only the monitor topology (FLOW-001: "Test Mic" must work even when
+        // the configured TX pipeline has no virtual cable selected yet). The override
+        // is persisted only after validation succeeds.
+        RoutingValidator::validate_monitor_output(&guard.config, &target, &guard.endpoints)?;
         if let Some(override_ref) = output_override {
             guard.config.mic_monitor_output = Some(override_ref);
         }
-
-        let target = guard.config.mic_monitor_output.clone().ok_or_else(|| {
-            EngineError::new(
-                EngineErrorCode::ErrMonitorOpenFailed,
-                "Could not start Mic Test: no playback device selected.",
-            )
-        })?;
-
-        RoutingValidator::validate(&guard.config, Some(&target), &guard.endpoints)?;
 
         // Start the real monitor tee pipeline (TX input -> monitor playback output, WF-002).
         let tx_input = guard

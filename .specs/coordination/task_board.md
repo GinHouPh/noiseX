@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-22T04:26:50Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-22T04:41:06Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -48,5 +48,5 @@ _Generated 2026-12-22T04:26:50Z by specs.sh status --write. Do not edit by hand.
 | TASK-017 | Implement Studio Dark `DesignTokens`, WCAG accessibility test, `strings.rs`, and all 6 `egui` control panels | done | TASK-005 |
 | TASK-018 | Implement `SystemTrayMenu` (`tray-icon`), 0%-GPU hidden tray lifecycle (`NFR-005`), `DR-008` single-instance guard, and live `MainCompactWindow` | done | TASK-014, TASK-017 |
 | TASK-019 | Integrate Slice `S-003` onboarding/monitor & tray lifecycle E2E tests (`FLOW-001`, `FLOW-004`) | done | TASK-010, TASK-016, TASK-018 |
-| TASK-020 | Author `README.md` VB-Cable quickstart and run Slice `S-003` full MVP release-candidate demo & NFR scorecard | todo | TASK-019 |
+| TASK-020 | Author `README.md` VB-Cable quickstart and run Slice `S-003` full MVP release-candidate demo & NFR scorecard | done | TASK-019 |
 <!-- END DERIVED -->

@@ -24,7 +24,9 @@ fn test_dr006_no_network_or_wav_writes_in_engine_core() {
     let mock = Arc::new(MockAudioBackend::dual_cable_setup());
 
     let handle = EngineController::spawn(Box::new((*mock).clone()), cfg_path.clone());
-    handle.set_pipeline_mode(PipelineMode::OutboundOnly).expect("mode");
+    handle
+        .set_pipeline_mode(PipelineMode::OutboundOnly)
+        .expect("mode");
     handle.start_engine().expect("start tx");
 
     // Stream live voice audio through the engine for a while.
@@ -47,7 +49,9 @@ fn test_dr006_no_network_or_wav_writes_in_engine_core() {
         "DR-006 violated: engine wrote unexpected files {files:?} (only config.toml allowed)"
     );
     assert!(
-        files.iter().all(|f| !f.to_ascii_lowercase().ends_with(".wav")),
+        files
+            .iter()
+            .all(|f| !f.to_ascii_lowercase().ends_with(".wav")),
         "DR-006 violated: live PCM audio must never be written to .wav in engine core"
     );
 }

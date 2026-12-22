@@ -66,10 +66,7 @@ fn poll_until<F: Fn() -> bool>(timeout: Duration, cond: F) -> bool {
 fn test_dr009_rx_fault_does_not_interrupt_tx() {
     let dir = tempfile::tempdir().expect("tempdir");
     let mock = Arc::new(MockAudioBackend::dual_cable_setup());
-    let handle = EngineController::spawn(
-        Box::new((*mock).clone()),
-        dir.path().join("config.toml"),
-    );
+    let handle = EngineController::spawn(Box::new((*mock).clone()), dir.path().join("config.toml"));
     configure_bidirectional(&handle, &mock);
     handle.start_engine().expect("start bidirectional");
 
@@ -77,10 +74,12 @@ fn test_dr009_rx_fault_does_not_interrupt_tx() {
     mock.trigger_device_disconnect("wasapi-headphones-default");
 
     let saw_rx_degraded = poll_until(Duration::from_secs(3), || {
-        handle.read_telemetry_snapshot().inbound_rx.status
-            == PipelineStatus::DegradedDeviceLost
+        handle.read_telemetry_snapshot().inbound_rx.status == PipelineStatus::DegradedDeviceLost
     });
-    assert!(saw_rx_degraded, "RX must enter degraded_device_lost within 250ms-ish poll");
+    assert!(
+        saw_rx_degraded,
+        "RX must enter degraded_device_lost within 250ms-ish poll"
+    );
 
     let snap = handle.read_telemetry_snapshot();
     assert_eq!(
@@ -96,25 +95,24 @@ fn test_dr009_rx_fault_does_not_interrupt_tx() {
 fn test_hotplug_reconnect_restores_running_within_3s_and_manual_stop_cancels() {
     let dir = tempfile::tempdir().expect("tempdir");
     let mock = Arc::new(MockAudioBackend::dual_cable_setup());
-    let handle = EngineController::spawn(
-        Box::new((*mock).clone()),
-        dir.path().join("config.toml"),
-    );
+    let handle = EngineController::spawn(Box::new((*mock).clone()), dir.path().join("config.toml"));
     configure_bidirectional(&handle, &mock);
     handle.start_engine().expect("start");
 
     // Disconnect TX mic, verify degraded, then reconnect and expect auto-resume <= 3s
     mock.trigger_device_disconnect("wasapi-mic-default");
     assert!(poll_until(Duration::from_secs(3), || {
-        handle.read_telemetry_snapshot().outbound_tx.status
-            == PipelineStatus::DegradedDeviceLost
+        handle.read_telemetry_snapshot().outbound_tx.status == PipelineStatus::DegradedDeviceLost
     }));
 
     mock.reconnect_device("wasapi-mic-default");
     let recovered = poll_until(Duration::from_secs(3), || {
         handle.read_telemetry_snapshot().outbound_tx.status == PipelineStatus::Running
     });
-    assert!(recovered, "TX must auto-reconnect to Running within 3s of replug");
+    assert!(
+        recovered,
+        "TX must auto-reconnect to Running within 3s of replug"
+    );
 
     // Pump sine and verify processed audio flows again after recovery
     mock.pump_synthetic_input("wasapi-mic-default", &sine_mono(480 * 20, 300.0));
@@ -133,8 +131,7 @@ fn test_hotplug_reconnect_restores_running_within_3s_and_manual_stop_cancels() {
     // Manual stop while degraded cancels auto-reconnect permanently (US-007 Edge)
     mock.trigger_device_disconnect("wasapi-mic-default");
     assert!(poll_until(Duration::from_secs(3), || {
-        handle.read_telemetry_snapshot().outbound_tx.status
-            == PipelineStatus::DegradedDeviceLost
+        handle.read_telemetry_snapshot().outbound_tx.status == PipelineStatus::DegradedDeviceLost
     }));
     handle.stop_engine().expect("manual stop");
     mock.reconnect_device("wasapi-mic-default");
@@ -152,10 +149,7 @@ fn test_hotplug_reconnect_restores_running_within_3s_and_manual_stop_cancels() {
 fn test_dr004_mic_monitor_tees_audio_and_autostops() {
     let dir = tempfile::tempdir().expect("tempdir");
     let mock = Arc::new(MockAudioBackend::dual_cable_setup());
-    let handle = EngineController::spawn(
-        Box::new((*mock).clone()),
-        dir.path().join("config.toml"),
-    );
+    let handle = EngineController::spawn(Box::new((*mock).clone()), dir.path().join("config.toml"));
 
     // Default first-run seeding sets TX mic + CABLE-A render and monitor -> headphones.
     handle.notify_ui_visibility(true);
@@ -173,7 +167,10 @@ fn test_dr004_mic_monitor_tees_audio_and_autostops() {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert!(heard, "Mic Monitor must tee processed TX audio to headphones");
+    assert!(
+        heard,
+        "Mic Monitor must tee processed TX audio to headphones"
+    );
 
     // 60s deterministic timeout auto-shutoff (DR-004)
     handle.advance_clock(Duration::from_secs(61));
@@ -181,7 +178,9 @@ fn test_dr004_mic_monitor_tees_audio_and_autostops() {
     assert_eq!(snap.mic_monitor_status, noisex_core::MicMonitorStatus::Off);
 
     // Re-enable, then hiding window to tray must also shut monitor off immediately
-    handle.set_mic_monitor(true, None).expect("mic monitor on again");
+    handle
+        .set_mic_monitor(true, None)
+        .expect("mic monitor on again");
     handle.notify_ui_visibility(false);
     let snap2 = handle.read_telemetry_snapshot();
     assert_eq!(snap2.mic_monitor_status, noisex_core::MicMonitorStatus::Off);

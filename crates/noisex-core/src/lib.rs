@@ -3,6 +3,7 @@
 pub mod config;
 pub mod engine;
 pub mod error;
+pub mod monitor;
 pub mod pipeline;
 pub mod routing;
 pub mod telemetry;
@@ -14,6 +15,7 @@ pub use config::{
 };
 pub use engine::{EngineController, EngineHandle, MIC_MONITOR_TIMEOUT_SECS};
 pub use error::{EngineError, EngineErrorCode};
+pub use monitor::MicMonitorController;
 pub use pipeline::{AudioPipeline, AudioPipelineHandle};
 pub use routing::RoutingValidator;
 pub use telemetry::{EngineTelemetrySnapshot, LivePipelineTelemetry, PipelineTelemetry};

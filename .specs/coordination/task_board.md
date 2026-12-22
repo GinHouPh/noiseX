@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-22T02:19:53Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-22T02:32:15Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -40,8 +40,8 @@ _Generated 2026-12-22T02:19:53Z by specs.sh status --write. Do not edit by hand.
 | TASK-009 | Integrate Slice `S-001` CLI contract, SNR quality, and RTF budget E2E test suite (`FLOW-005`) | blocked | TASK-008 |
 | TASK-010 | Create and run Slice `S-001` WAV denoising & RTF benchmark demo script | blocked | TASK-009 |
 | TASK-011 | Implement `CpalAudioBackend` (`Wasapi` + optional `Asio`), Virtual Audio Cable detector, `MmcssGuard`, and `MockAudioBackend` | done | TASK-005 |
-| TASK-012 | Implement wait-free `SpscAudioRing` (`rtrb`) and `AdaptiveResampler` (`rubato 5.1` + `CR-004` PI clock-drift controller) | todo | TASK-011 |
-| TASK-013 | Implement `RoutingValidator` (`DR-001`..`DR-003`), atomic `ConfigStore` (`WF-004`), and 3-way `AudioPipeline` (`TX`/`RX`, `MonoCentered`/`DualStereo`) | blocked | TASK-007, TASK-012 |
+| TASK-012 | Implement wait-free `SpscAudioRing` (`rtrb`) and `AdaptiveResampler` (`rubato 5.1` + `CR-004` PI clock-drift controller) | done | TASK-011 |
+| TASK-013 | Implement `RoutingValidator` (`DR-001`..`DR-003`), atomic `ConfigStore` (`WF-004`), and 3-way `AudioPipeline` (`TX`/`RX`, `MonoCentered`/`DualStereo`) | todo | TASK-007, TASK-012 |
 | TASK-014 | Implement `MicMonitorController` (`DR-004`), hot-plug `2 s` reconnect supervisor (`DR-009`), and privacy filesystem guard (`DR-006`) | blocked | TASK-013 |
 | TASK-015 | Integrate Slice `S-002` E2E bidirectional routing, ASIO hybrid, and stereo panning test suite (`FLOW-002`, `FLOW-003`) | blocked | TASK-014 |
 | TASK-016 | Create and run Slice `S-002` multi-backend routing & clock-drift demo script | blocked | TASK-015 |

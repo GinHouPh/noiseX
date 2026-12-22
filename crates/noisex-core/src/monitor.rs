@@ -44,6 +44,7 @@ impl MicMonitorController {
             catalog,
             params,
             RxChannelMode::MonoCentered,
+            false, // DR-010: TX Mute never silences the local Mic Monitor tee
         )?;
         self.pipeline = Some(handle);
         Ok(())

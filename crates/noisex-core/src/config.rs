@@ -150,6 +150,59 @@ impl Default for DspConfig {
     }
 }
 
+/// Default rebindable global hotkey for Bypass Mode (`US-011`, `CR-004`).
+pub const DEFAULT_HOTKEY_BYPASS: &str = "Ctrl+Alt+B";
+/// Default rebindable global hotkey for TX Mute (`US-011`, `CR-004`).
+pub const DEFAULT_HOTKEY_TX_MUTE: &str = "Ctrl+Alt+M";
+
+fn hotkey_is_parseable(s: &str) -> bool {
+    if s.is_empty() || s.len() > 64 {
+        return false;
+    }
+    let parts: Vec<&str> = s.split('+').collect();
+    let (modifiers, key) = parts.split_at(parts.len() - 1);
+    let key = key[0];
+    if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return false;
+    }
+    // Key must be a single char, digits, or an F-key (F1..=F24).
+    let key_ok = key.len() == 1
+        || key.chars().all(|c| c.is_ascii_digit())
+        || (key.len() >= 2
+            && (key.starts_with('F') || key.starts_with('f'))
+            && key[1..].chars().all(|c| c.is_ascii_digit())
+            && key[1..].parse::<u32>().is_ok_and(|n| (1..=24).contains(&n)));
+    if !key_ok {
+        return false;
+    }
+    let mut seen: Vec<String> = Vec::new();
+    for m in modifiers {
+        let lower = m.trim().to_ascii_lowercase();
+        if lower.is_empty()
+            || !matches!(
+                lower.as_str(),
+                "ctrl" | "control" | "alt" | "shift" | "win" | "meta" | "super"
+            )
+            || seen.contains(&lower)
+        {
+            return false;
+        }
+        seen.push(lower);
+    }
+    true
+}
+
+fn sanitize_hotkey(value: &mut String, default: &str) {
+    let trimmed = value.trim().to_string();
+    if trimmed.is_empty() {
+        *value = String::new(); // explicitly unbound
+    } else if hotkey_is_parseable(&trimmed) {
+        *value = trimmed;
+    } else {
+        *value = default.to_string();
+    }
+}
+
 /// Root persisted user configuration (`%APPDATA%\noiseX\config.toml`, `contracts/database_schema.md`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -158,6 +211,12 @@ pub struct AppConfig {
     pub pipeline_mode: PipelineMode,
     pub auto_start_pipelines: bool,
     pub start_minimized_to_tray: bool,
+    /// Opt-in Windows login auto-launch (`--minimized`, `DR-011` / `CR-004`).
+    pub launch_at_login: bool,
+    /// Rebindable global hotkey for Bypass Mode (`US-011`); empty = unbound.
+    pub hotkey_bypass: String,
+    /// Rebindable global hotkey for TX Mute (`US-011`, `DR-010`); empty = unbound.
+    pub hotkey_tx_mute: String,
     pub outbound_tx: PipelineEndpointConfig,
     pub inbound_rx: PipelineEndpointConfig,
     pub rx_channel_mode: RxChannelMode,
@@ -174,6 +233,9 @@ impl Default for AppConfig {
             pipeline_mode: PipelineMode::OutboundOnly,
             auto_start_pipelines: false,
             start_minimized_to_tray: false,
+            launch_at_login: false,
+            hotkey_bypass: DEFAULT_HOTKEY_BYPASS.to_string(),
+            hotkey_tx_mute: DEFAULT_HOTKEY_TX_MUTE.to_string(),
             outbound_tx: PipelineEndpointConfig::default(),
             inbound_rx: PipelineEndpointConfig::default(),
             rx_channel_mode: RxChannelMode::MonoCentered,
@@ -193,6 +255,16 @@ impl AppConfig {
         sanitize_pipeline_endpoints(&mut self.outbound_tx);
         sanitize_pipeline_endpoints(&mut self.inbound_rx);
         sanitize_optional_endpoint_ref(&mut self.mic_monitor_output);
+        sanitize_hotkey(&mut self.hotkey_bypass, DEFAULT_HOTKEY_BYPASS);
+        sanitize_hotkey(&mut self.hotkey_tx_mute, DEFAULT_HOTKEY_TX_MUTE);
+        if !self.hotkey_bypass.is_empty()
+            && self
+                .hotkey_bypass
+                .eq_ignore_ascii_case(&self.hotkey_tx_mute)
+        {
+            // Duplicate chord: TX Mute loses (unbound) per database_schema constraint.
+            self.hotkey_tx_mute = String::new();
+        }
 
         self.dsp.suppression_strength = clamp_finite(self.dsp.suppression_strength, 0.0, 1.0, 0.85);
         self.dsp.hpf_cutoff_hz = clamp_finite(self.dsp.hpf_cutoff_hz, 60.0, 120.0, 80.0);

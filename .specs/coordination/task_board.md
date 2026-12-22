@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-22T03:42:51Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-22T03:46:26Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -44,7 +44,7 @@ _Generated 2026-12-22T03:42:51Z by specs.sh status --write. Do not edit by hand.
 | TASK-013 | Implement `RoutingValidator` (`DR-001`..`DR-003`), atomic `ConfigStore` (`WF-004`), and 3-way `AudioPipeline` (`TX`/`RX`, `MonoCentered`/`DualStereo`) | done | TASK-007, TASK-012 |
 | TASK-014 | Implement `MicMonitorController` (`DR-004`), hot-plug `2 s` reconnect supervisor (`DR-009`), and privacy filesystem guard (`DR-006`) | done | TASK-013 |
 | TASK-015 | Integrate Slice `S-002` E2E bidirectional routing, ASIO hybrid, and stereo panning test suite (`FLOW-002`, `FLOW-003`) | done | TASK-014 |
-| TASK-016 | Create and run Slice `S-002` multi-backend routing & clock-drift demo script | todo | TASK-015 |
+| TASK-016 | Create and run Slice `S-002` multi-backend routing & clock-drift demo script | done | TASK-015 |
 | TASK-017 | Implement Studio Dark `DesignTokens`, WCAG accessibility test, `strings.rs`, and all 6 `egui` control panels | todo | TASK-005 |
 | TASK-018 | Implement `SystemTrayMenu` (`tray-icon`), 0%-GPU hidden tray lifecycle (`NFR-005`), `DR-008` single-instance guard, and live `MainCompactWindow` | blocked | TASK-014, TASK-017 |
 | TASK-019 | Integrate Slice `S-003` onboarding/monitor & tray lifecycle E2E tests (`FLOW-001`, `FLOW-004`) | blocked | TASK-010, TASK-016, TASK-018 |

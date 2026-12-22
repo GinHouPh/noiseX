@@ -5,10 +5,26 @@ use noisex_audio::{AudioEndpointInfo, AudioHostKind, EndpointDirection};
 #[test]
 fn test_nfr010_theme_text_tokens_meet_wcag_aa_contrast() {
     let pairs = [
-        ("text_primary on bg_canvas", DesignTokens::TEXT_PRIMARY, DesignTokens::BG_CANVAS),
-        ("text_primary on surface_card", DesignTokens::TEXT_PRIMARY, DesignTokens::SURFACE_CARD),
-        ("text_muted on bg_canvas", DesignTokens::TEXT_MUTED, DesignTokens::BG_CANVAS),
-        ("text_muted on surface_card", DesignTokens::TEXT_MUTED, DesignTokens::SURFACE_CARD),
+        (
+            "text_primary on bg_canvas",
+            DesignTokens::TEXT_PRIMARY,
+            DesignTokens::BG_CANVAS,
+        ),
+        (
+            "text_primary on surface_card",
+            DesignTokens::TEXT_PRIMARY,
+            DesignTokens::SURFACE_CARD,
+        ),
+        (
+            "text_muted on bg_canvas",
+            DesignTokens::TEXT_MUTED,
+            DesignTokens::BG_CANVAS,
+        ),
+        (
+            "text_muted on surface_card",
+            DesignTokens::TEXT_MUTED,
+            DesignTokens::SURFACE_CARD,
+        ),
     ];
     for (label, fg, bg) in pairs {
         let ratio = contrast_ratio(fg, bg);
@@ -35,7 +51,7 @@ fn test_nfr010_theme_text_tokens_meet_wcag_aa_contrast() {
 
 #[test]
 fn test_theme_application_to_egui_context_does_not_panic() {
-    let ctx = egui::Context::default();
+    let ctx = eframe::egui::Context::default();
     apply_studio_dark_theme(&ctx);
 }
 
@@ -87,6 +103,12 @@ fn test_endpoint_label_badges_virtual_cables() {
         virtual_cable_group_key: Some("vb-cable-default".into()),
     };
     let label = noisex_app::panels::routing_card::endpoint_label(&cable);
-    assert!(label.contains("[Virtual Cable]"), "label missing badge: {label}");
-    assert!(label.contains("48 kHz"), "label missing sample rate: {label}");
+    assert!(
+        label.contains("[Virtual Cable]"),
+        "label missing badge: {label}"
+    );
+    assert!(
+        label.contains("48 kHz"),
+        "label missing sample rate: {label}"
+    );
 }

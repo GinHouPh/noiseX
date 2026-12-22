@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod panels;
+pub mod strings;
+pub mod theme;
 
 pub use app::MainCompactWindow;
 pub use noisex_audio::{AudioEndpointInfo, AudioHostKind, EndpointDirection};

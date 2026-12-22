@@ -63,9 +63,18 @@ impl Default for EcoDenoiserStage {
 
 impl DenoiserStage for EcoDenoiserStage {
     fn process_frame_48k(&mut self, frame: &mut [f32; FRAME_SAMPLES_48K]) -> f32 {
-        for (dst, &src) in self.in_scaled.iter_mut().zip(frame.iter()) {
+        for (i, (dst, &src)) in self.in_scaled.iter_mut().zip(frame.iter()).enumerate() {
             let clean = sanitize_sample(src).clamp(-1.0, 1.0);
-            *dst = clean * RNNOISE_PCM_SCALE;
+            // Alternating +-1e-15 Nyquist bias (in 16-bit [-32767, 32767] scale, ~ -390 dBFS)
+            // prevents `nnnoiseless`'s internal `BIQUAD_HP` IIR state from decaying into x86
+            // subnormal microcode traps during prolonged silence (`US-002` Edge case), while
+            // staying 25 orders of magnitude below `nnnoiseless`'s `e < 0.04` silence gate.
+            let anti_denormal = if i & 1 == 0 {
+                1.0e-15_f32
+            } else {
+                -1.0e-15_f32
+            };
+            *dst = clean * RNNOISE_PCM_SCALE + anti_denormal;
         }
 
         let vad_prob = self
@@ -73,7 +82,12 @@ impl DenoiserStage for EcoDenoiserStage {
             .process_frame(&mut self.out_scaled[..], &self.in_scaled[..]);
 
         for (dst, &src) in frame.iter_mut().zip(self.out_scaled.iter()) {
-            *dst = sanitize_sample(src * INV_RNNOISE_PCM_SCALE);
+            let unscaled = src * INV_RNNOISE_PCM_SCALE;
+            *dst = if !unscaled.is_finite() || unscaled.abs() < 1.0e-18 {
+                0.0
+            } else {
+                unscaled
+            };
         }
 
         if vad_prob.is_finite() {

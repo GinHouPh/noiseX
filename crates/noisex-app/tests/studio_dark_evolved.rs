@@ -32,10 +32,7 @@ fn test_dial_value_angle_mapping_roundtrip_0_100() {
     let centre = Pos2::new(100.0, 100.0);
     for v in [0.1_f32, 0.5, 0.9] {
         let rad = value_to_angle_deg(v).to_radians();
-        let point = Pos2::new(
-            centre.x + 40.0 * rad.sin(),
-            centre.y - 40.0 * rad.cos(),
-        );
+        let point = Pos2::new(centre.x + 40.0 * rad.sin(), centre.y - 40.0 * rad.cos());
         let angle = pointer_angle_deg(centre, point);
         let back = angle_to_value(angle);
         assert!(
@@ -68,16 +65,20 @@ fn test_dial_keyboard_steps_plus1_plus5() {
 fn test_selected_card_state_is_text_not_color_only() {
     let eco_on = profile_card_label(DenoiserProfile::Eco, true);
     let eco_off = profile_card_label(DenoiserProfile::Eco, false);
-    assert!(eco_on.contains("ON"), "selected Eco card must say ON: {eco_on}");
+    assert!(
+        eco_on.contains("ON"),
+        "selected Eco card must say ON: {eco_on}"
+    );
     assert!(!eco_off.contains("ON"), "unselected Eco card: {eco_off}");
     assert_ne!(eco_on, eco_off);
-    assert!(
-        profile_card_label(DenoiserProfile::Max, true).contains("ON")
-    );
+    assert!(profile_card_label(DenoiserProfile::Max, true).contains("ON"));
 
     let mode_on = mode_card_label(PipelineMode::Bidirectional, true);
     let mode_off = mode_card_label(PipelineMode::Bidirectional, false);
-    assert!(mode_on.contains("ON"), "selected mode card must say ON: {mode_on}");
+    assert!(
+        mode_on.contains("ON"),
+        "selected mode card must say ON: {mode_on}"
+    );
     assert!(!mode_off.contains("ON"), "unselected mode card: {mode_off}");
     assert_ne!(mode_on, mode_off);
 

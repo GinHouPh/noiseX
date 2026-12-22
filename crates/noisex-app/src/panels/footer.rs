@@ -1,5 +1,6 @@
 use eframe::egui::{self, RichText};
 
+use crate::theme::DesignTokens;
 use noisex_core::{EngineTelemetrySnapshot, PipelineStatus};
 
 /// Bottom diagnostics strip: latency, DSP load, clock drift, XRuns, sample rate (`US-008`).
@@ -26,16 +27,22 @@ pub fn draw(ui: &mut egui::Ui, telemetry: &EngineTelemetrySnapshot) {
         48_000
     };
 
-    ui.label(
-        RichText::new(format!(
-            "Latency: {:.1} ms · DSP Load: {:.1}% RTF · Clock Drift: {:+.0} ppm · XRuns: {} · {} kHz",
-            active.estimated_latency_ms,
-            active.dsp_rtf * 100.0,
-            active.drift_ppm,
-            active.xrun_count,
-            sr / 1000
-        ))
-        .monospace()
-        .small(),
-    );
+    egui::Frame::new()
+        .fill(DesignTokens::SURFACE_CARD)
+        .corner_radius(DesignTokens::RADIUS_LG)
+        .inner_margin(egui::Margin::symmetric(8, 6))
+        .show(ui, |ui| {
+            ui.label(
+                RichText::new(format!(
+                    "Latency: {:.1} ms · DSP Load: {:.1}% RTF · Clock Drift: {:+.0} ppm · XRuns: {} · {} kHz",
+                    active.estimated_latency_ms,
+                    active.dsp_rtf * 100.0,
+                    active.drift_ppm,
+                    active.xrun_count,
+                    sr / 1000
+                ))
+                .monospace()
+                .small(),
+            );
+        });
 }

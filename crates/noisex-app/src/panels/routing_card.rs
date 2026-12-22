@@ -7,6 +7,21 @@ use noisex_core::{
     AppConfig, EndpointRef, EngineError, EngineHandle, PipelineId, PipelineMode, RoutingValidation,
 };
 
+/// Mode card label (`CR-006`): selected state is text (`ON`), never color alone.
+#[must_use]
+pub fn mode_card_label(mode: PipelineMode, selected: bool) -> String {
+    let base = match mode {
+        PipelineMode::OutboundOnly => strings::LABEL_OUTBOUND_MIC,
+        PipelineMode::InboundOnly => strings::LABEL_INBOUND_CALLERS,
+        PipelineMode::Bidirectional => strings::LABEL_BIDIRECTIONAL_BOTH,
+    };
+    if selected {
+        format!("{base} — {}", strings::LABEL_CARD_ON)
+    } else {
+        base.to_string()
+    }
+}
+
 /// Formats an endpoint dropdown label with sample rate and `[Virtual Cable]` badge (`US-005`).
 #[must_use]
 pub fn endpoint_label(info: &AudioEndpointInfo) -> String {
@@ -84,13 +99,22 @@ pub fn draw(
             let mode_err = ui
                 .horizontal(|ui| {
                     let mut local_err: Option<EngineError> = None;
-                    for (mode, label) in [
-                        (PipelineMode::OutboundOnly, strings::LABEL_OUTBOUND_MIC),
-                        (PipelineMode::InboundOnly, strings::LABEL_INBOUND_CALLERS),
-                        (PipelineMode::Bidirectional, strings::LABEL_BIDIRECTIONAL_BOTH),
+                    for mode in [
+                        PipelineMode::OutboundOnly,
+                        PipelineMode::InboundOnly,
+                        PipelineMode::Bidirectional,
                     ] {
                         let selected = config.pipeline_mode == mode;
-                        if ui.selectable_label(selected, label).clicked() && !selected {
+                        let label = mode_card_label(mode, selected);
+                        let card = egui::Frame::new()
+                            .fill(crate::panels::suppression_dial::card_fill(selected))
+                            .stroke(crate::panels::suppression_dial::card_stroke(selected))
+                            .corner_radius(crate::theme::DesignTokens::RADIUS_LG)
+                            .inner_margin(egui::Margin::same(6));
+                        let resp = card.show(ui, |ui| {
+                            ui.selectable_label(selected, label)
+                        });
+                        if resp.inner.clicked() && !selected {
                             match engine.set_pipeline_mode(mode) {
                                 Ok(()) => config.pipeline_mode = mode,
                                 Err(e) => {

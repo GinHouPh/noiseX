@@ -94,7 +94,10 @@ fn test_cr006_evolved_tokens_meet_wcag_aa_contrast() {
     // Evolved geometry tokens.
     assert_eq!(DesignTokens::RADIUS_LG, 16.0);
     assert_eq!(DesignTokens::RADIUS_PILL, 999.0);
-    assert_eq!(DesignTokens::BG_GRADIENT_START, DesignTokens::SURFACE_ELEVATED);
+    assert_eq!(
+        DesignTokens::BG_GRADIENT_START,
+        DesignTokens::SURFACE_ELEVATED
+    );
     assert_eq!(DesignTokens::BG_GRADIENT_END, DesignTokens::BG_CANVAS);
 }
 

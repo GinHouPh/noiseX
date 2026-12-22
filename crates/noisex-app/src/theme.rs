@@ -16,6 +16,12 @@ impl DesignTokens {
     pub const STATUS_WARNING: Color32 = Color32::from_rgb(0xFB, 0xBF, 0x24);
     pub const STATUS_DANGER: Color32 = Color32::from_rgb(0xF8, 0x71, 0x71);
 
+    // Studio Dark Evolved (`CR-006`): decorative canvas gradient + dial arc.
+    pub const BG_GRADIENT_START: Color32 = Self::SURFACE_ELEVATED;
+    pub const BG_GRADIENT_END: Color32 = Self::BG_CANVAS;
+    pub const DIAL_ARC_START: Color32 = Self::ACCENT_PRIMARY;
+    pub const DIAL_ARC_END: Color32 = Self::STATUS_ACTIVE;
+
     pub const SPACE_XS: f32 = 4.0;
     pub const SPACE_SM: f32 = 8.0;
     pub const SPACE_MD: f32 = 12.0;
@@ -23,6 +29,8 @@ impl DesignTokens {
 
     pub const RADIUS_SM: f32 = 4.0;
     pub const RADIUS_MD: f32 = 8.0;
+    pub const RADIUS_LG: f32 = 16.0;
+    pub const RADIUS_PILL: f32 = 999.0;
 
     pub const FONT_SIZE_BODY: f32 = 13.5;
     pub const FONT_SIZE_HEADING: f32 = 15.5;
@@ -46,6 +54,40 @@ pub fn contrast_ratio(fg: Color32, bg: Color32) -> f32 {
     let l2 = luminance(bg);
     let (lighter, darker) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
     (lighter + 0.05) / (darker + 0.05)
+}
+
+/// Linear sRGB lerp between two colors (`t` clamped to `0.0..=1.0`).
+#[must_use]
+pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let mix =
+        |x: u8, y: u8| -> u8 { (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8 };
+    Color32::from_rgb(mix(a.r(), b.r()), mix(a.g(), b.g()), mix(a.b(), b.b()))
+}
+
+/// Paints a decorative vertical gradient over `rect` (text never sits directly on it;
+/// cards drawn afterwards carry their own opaque fills — `CR-006`).
+pub fn paint_vertical_gradient(painter: &eframe::egui::Painter, rect: eframe::egui::Rect) {
+    let steps = 24_u32;
+    let strip_h = rect.height() / steps as f32;
+    for i in 0..steps {
+        let t = if steps <= 1 {
+            0.0
+        } else {
+            i as f32 / (steps - 1) as f32
+        };
+        let color = lerp_color(
+            DesignTokens::BG_GRADIENT_START,
+            DesignTokens::BG_GRADIENT_END,
+            t,
+        );
+        let y0 = rect.top() + strip_h * i as f32;
+        let strip = eframe::egui::Rect::from_min_max(
+            eframe::egui::pos2(rect.left(), y0),
+            eframe::egui::pos2(rect.right(), y0 + strip_h + 1.0),
+        );
+        painter.rect_filled(strip, 0.0, color);
+    }
 }
 
 /// Applies the Studio Dark theme tokens onto `ctx` (`egui::Style` / `Visuals`).

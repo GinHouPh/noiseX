@@ -4,8 +4,9 @@ use eframe::egui;
 use noisex_audio::AudioEndpointInfo;
 use noisex_core::{AppConfig, EngineError, EngineHandle, EngineTelemetrySnapshot, PipelineStatus};
 
+use crate::hotkeys::{HotkeyAction, HotkeyController};
 use crate::panels::advanced_drawer::AdvancedUiState;
-use crate::single_instance::SingleInstanceGuard;
+use crate::single_instance::{SingleInstanceGuard, Wakeup};
 use crate::strings;
 use crate::tray::{SystemTrayMenu, TrayAction, TrayVisualState};
 
@@ -22,6 +23,8 @@ pub struct MainCompactWindow {
     advanced_state: AdvancedUiState,
     instance_guard: Option<SingleInstanceGuard>,
     draw_count: u64,
+    hotkeys: HotkeyController,
+    tx_muted: bool,
 }
 
 impl MainCompactWindow {
@@ -32,18 +35,24 @@ impl MainCompactWindow {
         let telemetry = engine.read_telemetry_snapshot();
         let mut tray = SystemTrayMenu::new();
         tray.set_state(TrayVisualState::from_telemetry(&telemetry));
+        let mut hotkeys = HotkeyController::new();
+        let hotkey_err = hotkeys
+            .apply_bindings(&config_draft.hotkey_bypass, &config_draft.hotkey_tx_mute)
+            .err();
         Self {
             engine,
             endpoints,
             config_draft,
             telemetry,
             window_visible: true,
-            last_error_toast: None,
+            last_error_toast: hotkey_err,
             quitting: false,
             tray,
             advanced_state: AdvancedUiState::default(),
             instance_guard: None,
             draw_count: 0,
+            hotkeys,
+            tx_muted: false,
         }
     }
 
@@ -65,6 +74,59 @@ impl MainCompactWindow {
     /// Returns the number of frames that actually drew widgets (0 while hidden to tray).
     pub const fn draw_count(&self) -> u64 {
         self.draw_count
+    }
+
+    /// Returns `true` when TX Mute is active (`DR-010`).
+    pub const fn is_tx_muted(&self) -> bool {
+        self.tx_muted
+    }
+
+    /// Applies `--minimized` launch semantics (`US-012`, `DR-011`): hide to tray,
+    /// and start pipelines iff `auto_start_pipelines` is persisted on.
+    pub fn apply_launch_args(&mut self, minimized: bool) {
+        if !minimized {
+            return;
+        }
+        self.window_visible = false;
+        self.engine.notify_ui_visibility(false);
+        if self.config_draft.auto_start_pipelines {
+            if let Err(e) = self.engine.start_engine() {
+                self.last_error_toast = Some(e);
+            }
+        }
+        self.telemetry = self.engine.read_telemetry_snapshot();
+    }
+
+    /// Re-registers hotkeys from the drawer draft and persists bindings via the
+    /// engine. On failure the previous OS bindings stay active (`US-011`).
+    pub fn apply_hotkey_bindings_from_draft(&mut self) -> Result<(), EngineError> {
+        let bypass = self.config_draft.hotkey_bypass.clone();
+        let mute = self.config_draft.hotkey_tx_mute.clone();
+        self.hotkeys.apply_bindings(&bypass, &mute)?;
+        self.engine
+            .set_startup_preferences(self.config_draft.launch_at_login, &bypass, &mute)?;
+        self.config_draft = self.engine.current_config();
+        self.advanced_state.hotkey_bypass_text = self.config_draft.hotkey_bypass.clone();
+        self.advanced_state.hotkey_mute_text = self.config_draft.hotkey_tx_mute.clone();
+        Ok(())
+    }
+
+    fn toggle_bypass(&mut self) {
+        let bypassed = matches!(self.telemetry.outbound_tx.status, PipelineStatus::Bypassed)
+            || matches!(self.telemetry.inbound_rx.status, PipelineStatus::Bypassed);
+        if let Err(e) = self.engine.set_bypass(!bypassed) {
+            self.last_error_toast = Some(e);
+        }
+    }
+
+    fn toggle_tx_mute(&mut self) {
+        match self.engine.set_tx_mute(!self.tx_muted) {
+            Ok(()) => {
+                self.tx_muted = !self.tx_muted;
+                self.tray.set_tx_muted(self.tx_muted);
+            }
+            Err(e) => self.last_error_toast = Some(e),
+        }
     }
 
     fn is_any_audio_active(&self) -> bool {
@@ -92,16 +154,18 @@ impl MainCompactWindow {
     }
 
     fn poll_tray_and_wakeup(&mut self, ctx: Option<&egui::Context>) {
+        // Global hotkeys fire regardless of window visibility (`US-011`).
+        while let Some(action) = self.hotkeys.poll_action() {
+            match action {
+                HotkeyAction::ToggleBypass => self.toggle_bypass(),
+                HotkeyAction::ToggleTxMute => self.toggle_tx_mute(),
+            }
+        }
+
         match self.tray.poll_action() {
             TrayAction::Open => self.show_window(ctx),
-            TrayAction::ToggleBypass => {
-                let bypassed =
-                    matches!(self.telemetry.outbound_tx.status, PipelineStatus::Bypassed)
-                        || matches!(self.telemetry.inbound_rx.status, PipelineStatus::Bypassed);
-                if let Err(e) = self.engine.set_bypass(!bypassed) {
-                    self.last_error_toast = Some(e);
-                }
-            }
+            TrayAction::ToggleBypass => self.toggle_bypass(),
+            TrayAction::ToggleTxMute => self.toggle_tx_mute(),
             TrayAction::StartStop => {
                 let res = if self.is_any_audio_active() {
                     self.engine.stop_engine()
@@ -125,8 +189,9 @@ impl MainCompactWindow {
         let wake = self
             .instance_guard
             .as_ref()
-            .is_some_and(|g| g.check_and_clear_wakeup());
-        if wake && !self.window_visible {
+            .map_or(Wakeup::None, |g| g.check_wakeup());
+        // Minimized second launch (US-012) must not unhide; plain launch restores (DR-008).
+        if wake == Wakeup::Show && !self.window_visible {
             self.show_window(ctx);
         }
     }
@@ -170,6 +235,16 @@ impl eframe::App for MainCompactWindow {
         self.config_draft = self.engine.current_config();
         let tray_state = TrayVisualState::from_telemetry(&self.telemetry);
         self.tray.set_state(tray_state);
+        if self.tx_muted
+            && matches!(
+                self.telemetry.outbound_tx.status,
+                PipelineStatus::Stopped | PipelineStatus::Error
+            )
+        {
+            // Engine resets the mute atomic on start; keep local/tray state in sync.
+            self.tx_muted = false;
+            self.tray.set_tx_muted(false);
+        }
 
         egui::CentralPanel::default().show(root_ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
@@ -221,6 +296,19 @@ impl eframe::App for MainCompactWindow {
                     &mut self.advanced_state,
                 );
                 self.merge_panel_err(err);
+
+                if self.advanced_state.hotkey_dirty {
+                    self.advanced_state.hotkey_dirty = false;
+                    if let Err(e) = self.apply_hotkey_bindings_from_draft() {
+                        self.last_error_toast = Some(e);
+                        // Revert draft texts to the persisted (still-registered) bindings.
+                        let persisted = self.engine.current_config();
+                        self.config_draft.hotkey_bypass = persisted.hotkey_bypass.clone();
+                        self.config_draft.hotkey_tx_mute = persisted.hotkey_tx_mute.clone();
+                        self.advanced_state.hotkey_bypass_text = persisted.hotkey_bypass;
+                        self.advanced_state.hotkey_mute_text = persisted.hotkey_tx_mute;
+                    }
+                }
 
                 crate::panels::footer::draw(ui, &self.telemetry.clone());
             });

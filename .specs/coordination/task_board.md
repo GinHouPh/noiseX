@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-22T02:32:15Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-22T02:51:34Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -36,8 +36,8 @@ _Generated 2026-12-22T02:32:15Z by specs.sh status --write. Do not edit by hand.
 | TASK-005 | Create and run Slice `S-000` walking-skeleton reproducible demo script | done | TASK-004 |
 | TASK-006 | Implement classical 48 kHz voice filters, `CR-001`/`CR-002` metrics, `DR-007` sanitizer, and `Eco` (`nnnoiseless`) denoiser | done | TASK-005 |
 | TASK-007 | Implement `Max` (`MaxDenoiserStage` Zero-Alloc Hybrid Deep-Filter) denoiser, `CR-003` `DspChain`, Bypass crossfade, and zero-alloc proof | done | TASK-006 |
-| TASK-008 | Implement `noisex-cli` (`devices`, streaming `process`, `bench --assert-budgets`) and noisy-speech WAV fixtures | todo | TASK-007 |
-| TASK-009 | Integrate Slice `S-001` CLI contract, SNR quality, and RTF budget E2E test suite (`FLOW-005`) | blocked | TASK-008 |
+| TASK-008 | Implement `noisex-cli` (`devices`, streaming `process`, `bench --assert-budgets`) and noisy-speech WAV fixtures | done | TASK-007 |
+| TASK-009 | Integrate Slice `S-001` CLI contract, SNR quality, and RTF budget E2E test suite (`FLOW-005`) | todo | TASK-008 |
 | TASK-010 | Create and run Slice `S-001` WAV denoising & RTF benchmark demo script | blocked | TASK-009 |
 | TASK-011 | Implement `CpalAudioBackend` (`Wasapi` + optional `Asio`), Virtual Audio Cable detector, `MmcssGuard`, and `MockAudioBackend` | done | TASK-005 |
 | TASK-012 | Implement wait-free `SpscAudioRing` (`rtrb`) and `AdaptiveResampler` (`rubato 5.1` + `CR-004` PI clock-drift controller) | done | TASK-011 |

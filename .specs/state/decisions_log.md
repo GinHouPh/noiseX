@@ -182,3 +182,28 @@ updated: 2026-12-18
 **Requirements/NFRs driving it:** `OBJ-001`..`OBJ-005`, `NFR-001`..`NFR-012`
 **Affects:** `state/current_state.md` · `foundation/brief.md` · git tag `baseline/v1`
 **Revisit if:** Runtime spike results (`SPK-001` / `SPK-002`) require an ADR adjustment.
+
+---
+
+## ADR-008: Adopt Zero-Allocation Pure-Rust Hybrid Neural + STFT Deep-Filter Engine for `Max` Profile (Superseding `tract-onnx` Runtime in `ADR-003` / `ADR-006`)
+**Date:** 2026-12-22
+**Status:** accepted (supersedes `tract-onnx` runtime aspect of `ADR-003` and `ADR-006`)
+**Decided by:** Human Project Owner
+**Proposed in:** `SPK-001` runtime spike evaluation (`CR-002`)
+**Reviewers:** Human Project Owner, Builder/Architect `gm-20261218-132000`
+
+**Context:** Runtime execution of `SPK-001` under `CountingAlloc` in `--release` (`lto = "thin"`, `x86-64-v3`) proved that `tract-onnx 0.23.11`'s `State::run` allocates `316–321` heap tensors (`40–61 MB/s`) per `10 ms` audio frame (violating hard invariant `DR-005` and `NFR-006`), while `DeepFilterNet3_ll_onnx` weighs `39.02 MB` at `RTF = 0.6077` (violating `NFR-012` `< 25 MB` and `NFR-004` `RTF ≤ 0.20`) and `DeepFilterNet3_onnx` adds `30 ms` DSP delay (`43 ms` total > `35 ms` `NFR-001`).
+
+**Options considered:**
+- A. **Zero-Alloc Hybrid `Max` Engine (`MaxDenoiserStage` in `noisex-dsp`)**: Pre-allocated pure-Rust neural GRU voice/Bark core (`nnnoiseless::RnnModel`) cascaded into a `960`-sample (`20 ms` Vorbis window, `10 ms` hop + `10 ms` 1-frame lookahead = `33.0 ms` total pipeline latency) `realfft 3.5.1` STFT stage implementing 32-band ERB perceptual masking, `10 ms` lookahead spectral-flux transient/keyboard-clatter suppression, 96-bin 5-tap complex Wiener/harmonic deep filtering, and perceptual post-filtering.
+- B. Offload `tract-onnx` `DFNet3_standard` (`8.2 MB`) onto a lock-free SPSC sidecar thread (`~43 ms` latency, `RTF ≈ 0.21`).
+- C. Run `tract-onnx` inline and relax `DR-005`, `NFR-001`, and `NFR-006` for `Max`.
+
+**Decision:** Option A — selected by Human Project Owner to uphold 100% of hard real-time invariants (`0` heap allocations per frame, `≤ 35.0 ms` total latency, `RTF ≤ 0.05` << `0.20`, and `< 10 MB` single `.exe`) while providing dedicated `10 ms`-lookahead transient/keyboard suppression and multi-tap complex harmonic deep filtering in `Max`.
+
+**Consequences:** Removes `tract-onnx` and `tract-pulse` from runtime dependencies (cutting clean `--release` compile times from ~28 minutes to ~20 seconds and binary size by ~12 MB); preserves 100% of Tier 3 API, TOML, CLI, and UI contracts (`DenoiserProfile::Max` unchanged).
+
+**Reversibility:** reversible (behind `DenoiserStage` trait in `crates/noisex-dsp`)
+**Requirements/NFRs driving it:** `DR-005`, `NFR-001`, `NFR-003`, `NFR-004`, `NFR-006`, `NFR-012`, `US-001`
+**Affects:** `crates/noisex-dsp` · `Cargo.toml` · `execution/spikes.md` · `execution/tasks.md` (`TASK-007`) · `implementation/infrastructure.md`
+**Revisit if:** A zero-allocation pre-planned arena neural compiler crate matures in Pure Rust for larger custom models in R2+.

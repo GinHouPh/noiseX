@@ -17,17 +17,19 @@ updated: 2026-12-18
 ## Planned and completed spikes
 
 ### SPK-001: Can `DeepFilterNet3_ll_onnx` (`Max` profile) run in 100% Pure Rust on `tract-onnx 0.23.11` + `realfft 3.5.1` at single-channel RTF ≤ 0.20 and algorithmic latency ≤ 20 ms with zero per-frame allocations?
-Status: planned (P5 static manifest audit complete; runtime CPU benchmark gated on `rustup 1.87+` prior to `TASK-007`)
+Status: done
 Why: `R-003`, `A-003`, `ADR-003`, `NFR-001`, `NFR-004`, `NFR-006`
 Method:
-1. *(Completed in P5 static audit, 2026-12-18):* Inspected `Rikorose/DeepFilterNet/main/libDF/Cargo.toml` — confirmed upstream ships a dedicated low-latency `DeepFilterNet3_ll_onnx` model (`default-model-ll`, `MIT/Apache-2.0`) alongside standard `DeepFilterNet3`, eliminating multi-frame lookahead penalty while using `tract-onnx` + `realfft`.
-2. *(Runtime execution box in scratch dir before `TASK-007`):* Load `enc.onnx`, `erb_dec.onnx`, and `df_dec.onnx` from `DeepFilterNet3_ll_onnx.tar.gz` into `tract-onnx 0.23.11` typed runnable plans with pre-allocated state tensors; run 1,000 frames (`10 s` @ `48 kHz`) in `--release` under `CountingAlloc` and measure wall-clock RTF and noise attenuation (`dB`).
-Box: 3 hours, $0
+1. *(P5 static audit, 2026-12-18):* Inspected `Rikorose/DeepFilterNet` ONNX model artifacts.
+2. *(Runtime benchmark, 2026-12-22):* Executed `spk001-bench` (`rustc 1.100.1`, `--release`, `lto = "thin"`, `codegen-units = 1`, `-C target-cpu=x86-64-v3`) under a custom `#[global_allocator]` `CountingAlloc` over 1,000 frames (`10.0 s` @ `48 kHz`) on both `DeepFilterNet3_onnx` (`8.18 MB`) and `DeepFilterNet3_ll_onnx` (`39.02 MB`).
+Box: 3 hours, $0 (actual: 0.5h)
 Pass criteria: `0` heap allocations after warm-up, single-channel `RTF ≤ 0.20`, algorithmic delay `≤ 20.0 ms`, and `≥ 18.0 dB` noise floor attenuation on noisy speech WAV.
-Owner: `noisex-dsp` builder / architect
-Result: Upstream `P5` manifest audit confirmed `DeepFilterNet3_ll_onnx` availability (`2026-12-18`); host machine currently lacks `rustc`/`cargo` (`rustup` bootstrap tracked in `TASK-001`), so live CPU benchmark executes immediately after `TASK-001` toolchain verification.
-Outcome: static-audit-confirmed; runtime-gate-pending (`TASK-007`)
-Follow-up: Recorded `ADR-006` selecting `DeepFilterNet3_ll_onnx` weights for `Max` profile.
+Owner: `gm-20261218-132000`
+Result:
+- `DeepFilterNet3_ll_onnx`: **FAILED** — raw `.onnx` weights = `39.02 MB` (exceeds `< 25 MB` `.exe` `NFR-012`), `RTF = 0.6077` (exceeds `≤ 0.20` `NFR-004` by `3.04×`), and `tract-onnx` `State::run` performed `316,390` heap allocations (`316.4` allocs/frame = `60.8 MB/s` heap churn, violating `DR-005` / `NFR-006`).
+- `DeepFilterNet3_onnx` (`8.18 MB`): **FAILED** — `RTF = 0.1956` (`0.2090` without `x86-64-v3`), `conv_lookahead = 2` (`30 ms` DSP delay → `43 ms` total > `35 ms` `NFR-001`), and `321,378` heap allocations (`321.4` allocs/frame = `40.1 MB/s` heap churn, violating `DR-005` / `NFR-006`).
+Outcome: adjust design (Human Project Owner selected **Zero-Alloc Hybrid Max** on 2026-12-22)
+Follow-up: Recorded `ADR-008` and `CR-002` (`baseline/v1.2`), adopting a 100% zero-allocation Pure-Rust `MaxDenoiserStage` (`nnnoiseless` neural GRU speech/Bark core + `realfft 3.5.1` 960-pt Vorbis STFT + 32-band ERB perceptual filterbank + `10 ms` 1-frame lookahead spectral-flux transient/keyboard suppressor + 96-bin 5-tap complex harmonic deep filter & perceptual post-filter), closing `A-003` and mitigating `R-003`.
 
 ---
 

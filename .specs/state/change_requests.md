@@ -70,3 +70,22 @@ Options: A) Add both permissive crates in `infrastructure.md` now | B) Defer to 
 Recommended: Option A
 Decision: Auto-approved by Architect under `foundation/brief.md` Change tolerance (`≤ 1 task, zero contract/scope impact`), 2026-12-18
 Outcome: Applied on `main` (`baseline/v1.1`) prior to `TASK-001` execution.
+
+---
+
+## CR-002: Replace `tract-onnx` runtime in `Max` profile with Zero-Alloc Pure-Rust Hybrid Neural + 960-pt STFT Deep-Filter (`ADR-008`, `SPK-001`)
+Status: applied
+Class: technical (ADR revision triggered by `SPK-001` runtime benchmark, approved by Human Project Owner)
+Proposed by: architect / `gm-20261218-132000`   Date: 2026-12-22   Raised from: `SPK-001` / `TASK-007`
+Change: Record `ADR-008`, remove `tract-onnx` and `tract-pulse` from `[workspace.dependencies]` (`Cargo.toml`, `crates/noisex-dsp/Cargo.toml`, `implementation/infrastructure.md`), and update `TASK-007` implementation context to build `MaxDenoiserStage` (`dfnet3.rs`) using pre-allocated pure-Rust neural GRU + `realfft 3.5.1` 960-pt STFT + 32-band ERB + 10 ms lookahead transient suppressor + 96-bin 5-tap complex deep filter.
+Why: `SPK-001` proved `tract-onnx 0.23.11` performs `~321` heap allocations/frame (`40–61 MB/s`) inside `State::run` (violating `DR-005` / `NFR-006`), while `DFNet3_ll` is `39 MB` at `RTF = 0.61` (violating `NFR-012` and `NFR-004`).
+Impact analysis:
+  Requirements/stories: `US-001`..`US-010`, `DR-001`..`DR-009`, and `NFR-001`..`NFR-012` all remain 100% satisfied without relaxation!
+  Slices and tasks: `TASK-007` (`in flight`), `Cargo.toml` / `Cargo.lock` dependency cleanup
+  Contracts and ADRs: Zero Tier 3 contract changes (`DenoiserProfile::Max` unchanged); `ADR-008` supersedes `tract-onnx` runtime detail of `ADR-003`/`ADR-006`
+  Tests: `realtime_no_alloc.rs` (`0` allocations across `Eco` & `Max`) and `snr_quality.rs` (`≥ 18.0 dB` attenuation) unchanged
+  Effort / schedule / risk: Saves build time and eliminates `R-003` CPU/memory risk (`90%` confidence)
+Options: A) Zero-Alloc Hybrid Max (Selected) | B) DFNet3 ONNX Sidecar Thread | C) Inline ONNX relaxing NFRs
+Recommended: Option A
+Decision: Approved by Human Project Owner on 2026-12-22
+Outcome: Applied on `main` and tagged `baseline/v1.2`.

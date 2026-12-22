@@ -16,14 +16,6 @@ updated: 2026-12-18
 
 ## Open assumptions
 
-## A-003: DeepFilterNet3 (`Max` profile) can execute in 100% Pure Rust via `tract-onnx 0.23` + `realfft 3.5` at RTF ≤ 0.20 per 48 kHz mono stream on modern desktop CPUs
-Status: open
-Raised: 2026-12-18 · orchestrator · P1
-Confidence: medium
-Impact if wrong: High — crates.io `deep_filter 0.2.5` is outdated (2022) and uses an older `tract`; if running `DeepFilterNet3_ll_onnx` sub-models on `tract-onnx 0.23` exceeds CPU targets, we fall back to quantized/pruned DFNet weights on the same `tract-onnx` engine (`ADR-003`).
-Re-check: M1 Runtime Spike Gate `SPK-001` (executed immediately after `TASK-001` `rustup 1.87+` toolchain bootstrap, prior to `TASK-007`)
-Source: Crates.io & upstream `Rikorose/DeepFilterNet` discovery scan (`foundation/research.md`, `execution/spikes.md`)
-
 ## A-004: WASAPI Shared Mode with small period sizing (`cpal` buffer config / Windows 10+ low-latency audio engine) achieves ≤ 25 ms (`Eco`) and ≤ 35 ms (`Max`) end-to-end latency with VB-Cable
 Status: open
 Raised: 2026-12-18 · orchestrator · P1
@@ -35,6 +27,15 @@ Source: Windows WASAPI architecture constraints (`foundation/research.md`)
 ---
 
 ## Closed assumptions
+
+## A-003: DeepFilterNet3 (`Max` profile) can execute in 100% Pure Rust via `tract-onnx 0.23` + `realfft 3.5` at RTF ≤ 0.20 per 48 kHz mono stream on modern desktop CPUs
+Status: broken (superseded by `ADR-008` / `CR-002`)
+Raised: 2026-12-18 · orchestrator · P1
+Confidence: medium
+Impact if wrong: High — addressed via `SPK-001` and `ADR-008`.
+Re-check: M1 Runtime Spike Gate `SPK-001`
+Source: Crates.io & upstream `Rikorose/DeepFilterNet` discovery scan
+Resolution: Disproved in `SPK-001` on 2026-12-22 (`tract-onnx 0.23.11` allocated ~321 heap tensors/frame and `DFNet3_ll` measured `39 MB` / `RTF 0.6077`). Resolved via Human-approved `ADR-008` (`CR-002`) adopting the 100% zero-allocation Pure-Rust Hybrid `MaxDenoiserStage` (`nnnoiseless` GRU + `realfft` 960-pt STFT + 32-band ERB + 10 ms lookahead transient suppressor + 5-tap complex deep filter).
 
 ## A-005: ASIO backend is gated behind a Cargo feature flag (`--features asio`) so standard development/CI builds succeed without the proprietary Steinberg ASIO SDK installed
 Status: confirmed

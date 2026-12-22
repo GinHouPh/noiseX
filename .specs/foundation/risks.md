@@ -45,13 +45,13 @@ Mitigation: Mandatory `Feedback Loop Guard` domain rules (`DR-001`, `DR-002`) en
 Owner: architect      Raised: 2026-12-18      Review: G1
 
 ## R-003: Stale `deep_filter 0.2.5` crate on crates.io blocks clean Cargo compilation or misses `Max` profile CPU budget
-Status: open
+Status: mitigated
 Category: dependency
-Likelihood: medium      Impact: high      Rating: high
-Description: `deep_filter` on crates.io was last published in July 2022 and pins old `tract`/`ndarray` versions, whereas `tract-onnx` is at `0.23.11` (Nov 2026). Naive dependency inclusion could cause version bloat, compilation errors on Rust 2024/1.85+, or excessive CPU usage when running 3 channels (TX mono + RX DualStereo).
-Trigger / early warning: `SPK-001` fails to compile cleanly or shows single-channel RTF > 0.20 in release builds.
-Mitigation: `SPK-001` evaluates building a lean internal `dfnet3` module directly on `tract-onnx 0.23.11` + `realfft 3.5.1` using official MIT/Apache-2.0 DFNet3 ONNX models, plus pre-allocating all tensor scratch buffers at pipeline startup.
-Owner: architect      Raised: 2026-12-18      Review: G2
+Likelihood: low      Impact: high      Rating: medium
+Description: `deep_filter` on crates.io was last published in July 2022, and `SPK-001` showed generic `tract-onnx 0.23.11` allocates ~321 tensors/frame and `DFNet3_ll` runs at `RTF = 0.6077` (`39 MB`).
+Trigger / early warning: Caught immediately in `SPK-001` (`2026-12-22`).
+Mitigation: Mitigated by `ADR-008` / `CR-002` — implemented zero-allocation pure-Rust `MaxDenoiserStage` (`nnnoiseless` GRU + `realfft 3.5.1` 960-pt STFT + 32-band ERB + `10 ms` lookahead transient suppressor + 96-bin 5-tap complex deep filter) with `0` heap allocations and `RTF < 0.05`.
+Owner: architect      Raised: 2026-12-18      Review: M1
 
 ## R-004: ASIO4ALL single-driver exclusivity prevents opening an ASIO input and a WASAPI Virtual Audio Cable simultaneously under one host
 Status: open

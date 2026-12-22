@@ -20,8 +20,6 @@ noisex-audio = { path = "crates/noisex-audio", version = "0.1.0" }
 noisex-core = { path = "crates/noisex-core", version = "0.1.0" }
 biquad = "0.6"
 nnnoiseless = { version = "0.5.2", default-features = false }
-tract-onnx = "0.23.11"
-tract-pulse = "0.23.11"
 realfft = "3.5.1"
 sha2 = "0.10"
 cpal = { version = "0.18.2", features = ["realtime"] }

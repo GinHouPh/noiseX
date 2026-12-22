@@ -148,15 +148,15 @@ updated: 2026-12-18
 
 ---
 
-### TASK-007: Implement `Max` (`DeepFilterNet3_ll` on `tract-onnx 0.23`) denoiser, `CR-003` `DspChain`, Bypass crossfade, and zero-alloc proof
+### TASK-007: Implement `Max` (`MaxDenoiserStage` Zero-Alloc Hybrid Deep-Filter) denoiser, `CR-003` `DspChain`, Bypass crossfade, and zero-alloc proof
 **Slice:** S-001   **Lane:** noisex-dsp   **Complexity:** M
-**Governs:** `US-001` · `US-002` · `DR-005` · `CR-003` · `NFR-001` · `NFR-003` · `NFR-004` · `NFR-006` · `T-004`
-**Objective:** Execute `SPK-001` runtime timing verification, embed SHA-256-verified `DeepFilterNet3_ll_onnx` weights (`T-004`) running on `tract-onnx 0.23.11` + `realfft 3.5.1`, assemble the complete `DspChain` with `CR-003` lookahead-aligned wet/dry blending and `5 ms` click-free Bypass crossfade, and prove `0` heap allocations over 10,000 frames (`NFR-006`).
+**Governs:** `US-001` · `US-002` · `DR-005` · `CR-003` · `NFR-001` · `NFR-003` · `NFR-004` · `NFR-006` · `T-004` · `ADR-008`
+**Objective:** Record `SPK-001` benchmark outcome, implement the zero-allocation pure-Rust `MaxDenoiserStage` (`nnnoiseless` neural GRU + `realfft 3.5.1` 960-pt STFT + 32-band ERB + `10 ms` lookahead spectral-flux transient/keyboard suppressor + 96-bin 5-tap complex harmonic deep filter & post-filter, `ADR-008`), assemble `DspChain` with `CR-003` lookahead-aligned wet/dry blending and `5 ms` click-free Bypass crossfade, and prove `0` heap allocations over 10,000 frames (`NFR-006`).
 **Depends on:** TASK-006
 **Required capabilities:** backend, rust, dsp
 **Execution mode:** ai_executable
-**Spec refs:** `execution/spikes.md` · `domain/domain_rules.md` · `domain/nfr.md` · `architecture/security_model.md` · `implementation/backend_guide.md` · `implementation/testing_strategy.md`
-**Context pack:** Run `SPK-001` benchmark first (`ADR-003`, `ADR-006`); pre-allocate all STFT/ISTFT overlap-add, ERB band, and `tract` state buffers in `DfNet3Stage::new()`. Pre-warm both `Eco` and `Max` inside `DspChain` so hot-switching takes `< 20 ms` with `0` allocations (`ISSUE-003`).
+**Spec refs:** `execution/spikes.md` · `state/decisions_log.md` · `domain/domain_rules.md` · `domain/nfr.md` · `architecture/security_model.md` · `implementation/backend_guide.md` · `implementation/testing_strategy.md`
+**Context pack:** Per `ADR-008` (`CR-002`), pre-allocate all 960-pt Vorbis STFT/ISTFT overlap-add, `realfft` scratch, 32-band ERB, 1-frame (`480`-sample = `10 ms`) lookahead spectral buffer, and 96-bin 5-tap complex deep-filter buffers in `MaxDenoiserStage::new()`. Pre-warm both `Eco` (`480`-sample delay) and `Max` (`960`-sample = `20 ms` delay) inside `DspChain` so hot-switching takes `< 20 ms` with `0` allocations (`ISSUE-003`).
 **Scope boundary:**
   - INCLUDED: `crates/noisex-dsp/**`
   - EXCLUDED: `crates/noisex-audio/**`, `crates/noisex-core/**`, `crates/noisex-app/**`, `crates/noisex-cli/**`, `.specs/**`

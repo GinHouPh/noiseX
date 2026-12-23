@@ -679,6 +679,27 @@ updated: 2026-12-18
 
 ---
 
+### TASK-032: Replace fill-sampled drift feed with frame-count rate estimator (`CR-004` follow-up, DRAFT for approval)
+**Slice:** S-002   **Lane:** noisex-core   **Complexity:** M
+**Governs:** `OBJ-002` · `CR-004` · `NFR-002`
+**Objective:** Eliminate residual live drift oscillation (±600 ppm typical with transients to ~3300 ppm after `TASK-031`) by estimating clock skew from frame counts instead of instantaneous ring fill: count input frames consumed by the worker and output frames popped by the render callback (atomic counters) over a 1 s window; skew_ppm = (in_rate − out_rate) / out_rate × 1e6 measures the true device-clock ratio independent of WASAPI fill sawtooth phase. Feedforward ratio `1 − adj` from the measured skew (clamped ±0.5%) plus a small fill-PI trim to hold the ring midpoint. Keep `update_from_ring_fill` semantics for simulated soaks or migrate the sim harness to the new API — either way `NFR-002` simulated criteria stay green. Live criterion: |drift_ppm| ≤ 500 after 3 s warm-up over a 15 s soak, 0 XRuns.
+**Depends on:** TASK-012, TASK-030, TASK-031
+**Required capabilities:** rust, testing, backend
+**Execution mode:** ai_executable
+**Spec refs:** `domain/nfr.md` (`NFR-002`) · `operations/release_plan.md` (`UAT-03`) · `state/completed/TASK-031.md` (rejected gain experiments)
+**Context pack:** PI-on-fill cannot fully damp on WASAPI: fill sawtooths ±480 frames per 10 ms callback period and worker sampling beats against it; gain-only retunes either re-pin at ±5000 ppm or starve the ratio-quantization dither the simulated soak depends on (measured matrix in `TASK-031` evidence). Frame counts over a window are phase-immune. Render callback must stay wait-free (one atomic add of popped frames is acceptable, `DR-005`).
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-core/src/pipeline.rs`, `crates/noisex-audio/src/resampler.rs`, `crates/noisex-audio/tests/drift_stability.rs`
+  - EXCLUDED: `crates/noisex-dsp/**`, `crates/noisex-app/**`, `crates/noisex-cli/**`, `Cargo.toml`, `.specs/**` (except own `state/completed/TASK-032.md` evidence)
+**Tests first:** unit tests for the rate estimator (synthetic frame-count series at ±150 ppm → estimate within ±25 ppm after 1 window; sawtooth phase does not perturb estimate); simulated soak migrated/kept green; live VB-Cable soak as above.
+**Verification target:** canonical gates + live 15 s soak (0 XRuns, |drift| ≤ 500 ppm after warm-up).
+**Done when:** Estimator unit tests green; simulated soaks green; live criterion met; `state/completed/TASK-032.md` written.
+**Budget:** 4h active (`3–6h`, `60%` confidence)
+**Review required:** yes   **Risk:** medium
+**Notes:** Drafted 2026-12-23 from `TASK-031` evidence; implement on approval. If the estimator proves noisier than the retuned PI on real hardware, keep `TASK-031` gains and close this task as rejected with measurements.
+
+---
+
 ## Task index
 
 | ID | Title | Slice | Lane | Complexity | Depends on |
@@ -714,5 +735,6 @@ updated: 2026-12-18
 | `TASK-029` | Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`) | `S-007` | `noisex-app` | `M` | `TASK-025` |
 | `TASK-030` | Fix live render-callback channel-conversion underrun — mono↔stereo pop size mismatch (`UAT-02`/`UAT-03` defect) | `S-002` | `noisex-core` | `S` | `TASK-013` |
 | `TASK-031` | Damp live PI drift-loop oscillation — gain/smoothing retune for WASAPI fill sawtooth (`CR-004` follow-up) | `S-002` | `noisex-audio` | `S` | `TASK-012`, `TASK-030` |
+| `TASK-032` | Replace fill-sampled drift feed with frame-count rate estimator (`CR-004` follow-up, DRAFT for approval) | `S-002` | `noisex-core` | `M` | `TASK-012`, `TASK-030`, `TASK-031` |
 
 *Status is not listed here. Run `bash .specs/tools/specs.sh status` or read the derived `coordination/task_board.md`.*

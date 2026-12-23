@@ -18,13 +18,13 @@ updated: 2026-12-18 13:15 UTC
 ## Quick Context
 
 **Phase:** `maintaining`  <!-- planning | building | releasing | maintaining -->
-**Planning stage:** M2 complete + `CR-007` items 2+4 implemented (`TASK-026`..`TASK-028` done): dependency hygiene, workspace `v1.1.0` alignment, reproducible `package_release.ps1`, budget-verified RC, CI Stage 7 de-flaked. `v1.1.0` tag + GitHub Release pending human sign-off
+**Planning stage:** M2 complete; `CR-007` items 2+4 shipped (`v1.1.0` published); `TASK-029` skeuomorphic reskin merged; live VB-Cable UAT found + fixed render underrun (`TASK-030`) and retuned drift PI (`TASK-031`); rate-estimator follow-up `TASK-032` drafted for approval
 **Project profile:** `Standard`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 — Desktop Ergonomics & Login Launch (R2 v1.1)` complete on `main` (`TASK-021`..`TASK-025` done); release engineering `TASK-026`..`TASK-028` done (`CR-007` items 2+4)
+**Active milestone:** `M2 — Desktop Ergonomics & Login Launch (R2 v1.1)` complete; post-release hardening `TASK-029`..`TASK-031` done
 **Baseline:** `baseline/v1.4`
-**Trunk status:** `main` (`a4fbcf5`) at workspace version `1.1.0` — all canonical gates green (`fmt`, `clippy -D warnings`, `cargo test --workspace`, `cargo deny`, `specs.sh check --strict` `0/0`), CI green incl. de-flaked Stage 7 (best-of-2 363 ms vs 800 ms); RC ZIP `noiseX-1.1.0-x86_64-pc-windows-msvc.zip` SHA-256 `7A9017BD…391B`, exe 13.90 MB < 25 MB; `demo_s004.ps1` PASSED (eco 0.0071/23 ms, max 0.0076/33 ms); `v1.0.0` GitHub Release published
-**Next recommended action:** Human: live VB-Cable UAT (UAT-01..05 + TASK-025 visual walkthrough), then decide `CR-007` item 3 (WiX MSI) incl. code-signing certificate. `v1.1.0` published 2026-12-23; all 28 tasks done.
+**Trunk status:** `main` (`96697aa`+) at workspace version `1.1.0` — all canonical gates green local + CI; live VB-Cable verified: enumeration/detection real, TX/RX 0 XRuns (post-`TASK-030` pop fix), single-cable bidirectional blocked live; drift PI retuned (`TASK-031`, residual transients → `TASK-032` draft)
+**Next recommended action:** Human: in-call listening checks for UAT-02/UAT-04 + physical unplug test UAT-05 (agent-verifiable parts done); approve IMPLEMENT of drafted `TASK-032` (rate-based drift estimator). Deferred: WiX MSI (`CR-007` item 3).
 
 ---
 

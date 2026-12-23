@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-23T16:26:06Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-23T16:43:01Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -59,5 +59,6 @@ _Generated 2026-12-23T16:26:06Z by specs.sh status --write. Do not edit by hand.
 | TASK-028 | Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`) | done | TASK-002, TASK-027 |
 | TASK-029 | Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`, `S-007`) | done | TASK-025 |
 | TASK-030 | Fix live render-callback channel-conversion underrun — mono↔stereo pop size mismatch (`UAT-02`/`UAT-03` defect) | done | TASK-013 |
-| TASK-031 | Damp live PI drift-loop oscillation — gain/smoothing retune for WASAPI fill sawtooth (`CR-004` follow-up) | todo | TASK-012, TASK-030 |
+| TASK-031 | Damp live PI drift-loop oscillation — gain/smoothing retune for WASAPI fill sawtooth (`CR-004` follow-up) | done | TASK-012, TASK-030 |
+| TASK-032 | Replace fill-sampled drift feed with frame-count rate estimator (`CR-004` follow-up, DRAFT for approval) | todo | TASK-012, TASK-030, TASK-031 |
 <!-- END DERIVED -->

@@ -2828,7 +2828,6 @@ dependencies = [
  "realfft",
  "serde",
  "sha2",
- "thiserror 2.0.21",
 ]
 
 [[package]]

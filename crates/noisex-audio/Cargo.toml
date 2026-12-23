@@ -11,10 +11,12 @@ asio = ["cpal/asio"]
 
 [dependencies]
 cpal.workspace = true
-noisex-dsp.workspace = true
 rtrb.workspace = true
 rubato.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 windows.workspace = true
+
+[dev-dependencies]
+noisex-dsp.workspace = true

@@ -10,7 +10,6 @@ biquad.workspace = true
 nnnoiseless.workspace = true
 realfft.workspace = true
 serde.workspace = true
-thiserror.workspace = true
 
 [build-dependencies]
 sha2.workspace = true

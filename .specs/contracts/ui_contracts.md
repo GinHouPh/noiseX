@@ -103,7 +103,7 @@ updated: 2026-12-18
 - 2-segment `DenoiserProfile` selector:
   - `Eco (Low CPU · 10ms)` — tooltip: `"RNNoise pure-Rust engine (<2% CPU, great for fans & steady noise)"`
   - `Max (Deep Isolation · 20ms)` — tooltip: `"DeepFilterNet3 pure-Rust engine (blocks mechanical keyboards, clatter & dogs)"`
-- `Suppression Strength` circular dial (`SuppressionDial`, `CR-006`; replaces the horizontal slider): drag on the arc or keyboard arrows (`±1%`, `±5%` with `Shift`) over `0%..100%` → calls `set_suppression_strength(pct / 100.0)` live with zero allocations; the numeric `%` readout beside the dial is the text equivalent of the arc position; centre button is the same Start/Stop as `HeaderStatusBar` (disabled identically when `routing_validation != valid`).
+- `Suppression Strength` circular dial (`SuppressionDial`, `CR-006`; replaces the horizontal slider): drag on the arc or keyboard arrows (`±1%`, `±5%` with `Shift`) over `0%..100%` → calls `set_suppression_strength(pct / 100.0)` live with zero allocations; the numeric `%` readout beside the dial is the text equivalent of the arc position; centre button is the same Start/Stop as `HeaderStatusBar` (disabled identically when `routing_validation != valid`). `CR-008` repaint: skeuomorphic rotor-only rotary (fixed dark bezel, silver rotor + indicator, red `PowerButton` centre with desaturated off-state) — interaction and mapping unchanged.
 
 ---
 

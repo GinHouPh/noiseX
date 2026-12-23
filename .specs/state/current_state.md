@@ -24,7 +24,7 @@ updated: 2026-12-18 13:15 UTC
 **Active milestone:** `M2 — Desktop Ergonomics & Login Launch (R2 v1.1)` complete on `main` (`TASK-021`..`TASK-025` done); release engineering `TASK-026`..`TASK-028` done (`CR-007` items 2+4)
 **Baseline:** `baseline/v1.4`
 **Trunk status:** `main` (`a4fbcf5`) at workspace version `1.1.0` — all canonical gates green (`fmt`, `clippy -D warnings`, `cargo test --workspace`, `cargo deny`, `specs.sh check --strict` `0/0`), CI green incl. de-flaked Stage 7 (best-of-2 363 ms vs 800 ms); RC ZIP `noiseX-1.1.0-x86_64-pc-windows-msvc.zip` SHA-256 `7A9017BD…391B`, exe 13.90 MB < 25 MB; `demo_s004.ps1` PASSED (eco 0.0071/23 ms, max 0.0076/33 ms); `v1.0.0` GitHub Release published
-**Next recommended action:** Human: approve `v1.1.0` tag + GitHub Release publish (RC verified per `TASK-027` evidence); then live VB-Cable UAT (UAT-01..05 + TASK-025 visual walkthrough); deferred: WiX MSI (`CR-007` item 3), pending toolset/signing decision.
+**Next recommended action:** Human: live VB-Cable UAT (UAT-01..05 + TASK-025 visual walkthrough), then decide `CR-007` item 3 (WiX MSI) incl. code-signing certificate. `v1.1.0` published 2026-12-23; all 28 tasks done.
 
 ---
 

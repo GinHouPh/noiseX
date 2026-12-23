@@ -107,6 +107,17 @@ Notes: Approved via `CR-006` (2026-12-22); contract amendments to `design_system
 
 ---
 
+### S-007 (post-M2 follow-up): Skeuomorphic control-surface reskin
+Milestone: `M2`      Capability: `CAP-004`, `CAP-005`      Stories: `US-001`, `US-002`, `US-003`, `US-008`
+Acceptance tests: `crates/noisex-app/tests/theme_accessibility.rs`, `crates/noisex-app/tests/studio_dark_evolved.rs`, `crates/noisex-app/tests/skeuomorphic_surface.rs`, `crates/noisex-app/tests/hotkeys_and_autostart.rs` (regression)
+Demo: Human-verified walkthrough of the built window against the supplied reference (rotor drag/keyboard, toggle switches, power button on/off states, hidden-to-tray zero repaint) recorded in `state/completed/TASK-029.md`; no new demo script in v1
+Depends on slices: `S-006` (behaviour + dial logic retained; visuals superseded by `CR-008`)
+Tasks: `TASK-029`
+Risk level: medium      Spikes: —
+Notes: Approved via `CR-008` (2026-12-23), superseding the `CR-006` visual layer. Jog/mini-knob/fader/volume/transport-playback/record elements of the reference are explicitly unmapped (no existing engine control; see `CR-008`).
+
+---
+
 ## Milestone exit review
 
 At the end of **M0** and **M1**, the verifier executes all slice demo scripts (`demo_s000.ps1`..`demo_s003.ps1`) on integrated `main`, runs `noisex-cli bench --profile both --assert-budgets` and `cargo deny check`, records `state/completed/MILESTONE-Mn.md`, and logs calibration findings in `state/learning_log.md` before Gate G4 (or before detailing M2).

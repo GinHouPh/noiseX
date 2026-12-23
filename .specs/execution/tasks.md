@@ -615,6 +615,28 @@ updated: 2026-12-18
 
 ---
 
+### TASK-029: Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`, `S-007`)
+
+**Slice:** S-007   **Lane:** noisex-app   **Complexity:** M
+**Governs:** `US-001` · `US-002` · `US-003` · `US-008` · `NFR-005` · `NFR-010`
+**Objective:** Restyle the shipped window to the supplied skeuomorphic reference (`skeuomorphic_control_surface_reference_v2.html`) with zero behaviour change: light metal canvas/raised/recessed materials, rotor-only Suppression rotary (existing angle/keyboard logic untouched) with red power centre = Start/Stop, ON/OFF toggle widgets for Bypass and `"Test Mic"`, switch-bank cells for Eco/Max, transport-key styling for header Start/Stop + Refresh, and a status LED on a dark pill. Identical `EngineHandle` calls, strings, focus order, and hidden-tray `0%` GPU gating.
+**Depends on:** TASK-025
+**Required capabilities:** testing, rust
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-008`) · `contracts/design_system.md` (Skeuomorphic amendments) · `contracts/ui_contracts.md` · `implementation/frontend_guide.md` (skeuomorphic widget pattern) · `domain/nfr.md` (`NFR-005`, `NFR-010`)
+**Context pack:** Reference interactions are the contract: bezels/tracks/labels fixed, only rotors/knobs move; rotary drag is vertical delta clamped `-135°..+135°` (the shipped angle-drag mapping is equivalent and its tests in `studio_dark_evolved.rs` must pass unchanged — do not touch the pure mapping fns). Preserve `app.rs` hotkey polling (`HotkeyController::poll_action`), `--minimized` startup, and tray paths exactly — `app.rs` may change only around the canvas paint call. Bright cyan/emerald paint goes only on dark bezels/pills; all text on the light panel uses the dark ink/status tokens so `theme_accessibility` keeps `≥ 4.5:1`.
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-app/src/theme.rs`, `crates/noisex-app/src/strings.rs`, `crates/noisex-app/src/app.rs`, `crates/noisex-app/src/panels/mod.rs`, `crates/noisex-app/src/panels/skeuo.rs`, `crates/noisex-app/src/panels/suppression_dial.rs`, `crates/noisex-app/src/panels/header.rs`, `crates/noisex-app/src/panels/dsp_card.rs`, `crates/noisex-app/src/panels/meters_strip.rs`, `crates/noisex-app/tests/theme_accessibility.rs`, `crates/noisex-app/tests/skeuomorphic_surface.rs`
+  - EXCLUDED: `crates/noisex-core/**`, `crates/noisex-dsp/**`, `crates/noisex-audio/**`, `crates/noisex-cli/**`, `crates/noisex-app/src/tray.rs`, `crates/noisex-app/src/panels/advanced_drawer.rs`, `crates/noisex-app/src/panels/routing_card.rs`, `crates/noisex-app/src/panels/footer.rs`, `Cargo.toml`, `.specs/**` (except own `state/completed/TASK-029.md` evidence)
+**Tests first:** `skeuomorphic_surface.rs` — `test_toggle_state_labels_pair_text_with_switch_position`, `test_power_button_off_state_is_desaturated_and_labeled`, `test_led_cyan_on_dark_bezel_meets_nontext_contrast`, `test_status_text_on_light_panel_meets_aa`; extend `theme_accessibility.rs` pairs to the light palette (ink/muted/status variants on canvas + card). Existing `studio_dark_evolved.rs` dial tests unchanged and green.
+**Verification target:** `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo deny check advisories bans licenses sources && bash .specs/tools/specs.sh check --strict`
+**Done when:** Rotor drag/keys/`%` readout and centre power behave byte-identically to `TASK-025`; Bypass + Test Mic toggles show text state (`ON`/`OFF`) with knob position; Eco/Max switch-bank shows selected text + LED; header keys keep the same enabled semantics; window reads as the reference at `420×560` across `100%–200%` DPI with no clipping; hidden-to-tray still draws `0` widgets incl. all skeuo painting; `hotkeys_and_autostart` regression green; `state/completed/TASK-029.md` written with human-verified reference walkthrough.
+**Budget:** 6h active (`5–8h`, `65%` confidence)
+**Review required:** yes   **Risk:** medium
+**Notes:** Unmapped reference elements (jog, mini-knobs, faders, volume, playback/record transport, grille) stay out — no engine control exists for them and recording live audio is forbidden (`DR-006`). Advanced Drawer keeps native widgets on the light visuals.
+
+---
+
 ## Task index
 
 | ID | Title | Slice | Lane | Complexity | Depends on |
@@ -647,5 +669,6 @@ updated: 2026-12-18
 | `TASK-026` | Dependency hygiene — remove unused deps flagged by `cargo::unused_dependencies` (`CR-007` item 4) | `S-000` | `workspace-infra` | `XS` | — |
 | `TASK-027` | v1.1.0 release candidate — version alignment, packaging script & budget-verified artifacts (`CR-007` item 2) | `S-006` | `workspace-infra` | `S` | `TASK-026` |
 | `TASK-028` | Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`) | `S-000` | `workspace-infra` | `XS` | `TASK-002`, `TASK-027` |
+| `TASK-029` | Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`) | `S-007` | `noisex-app` | `M` | `TASK-025` |
 
 *Status is not listed here. Run `bash .specs/tools/specs.sh status` or read the derived `coordination/task_board.md`.*

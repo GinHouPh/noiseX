@@ -55,6 +55,22 @@ Additive only — every token above is retained unchanged; all existing contrast
 
 Explicitly excluded (reference-image elements rejected in `CR-006` Option B): photographic hero, vertical title text, rainbow/temperature dial, phone-shell framing. Semantic status colors are unchanged: emerald = `Running`, amber = `Bypassed`/warning, red = error.
 
+### Skeuomorphic control-surface amendments (`CR-008`, approved 2026-12-23)
+
+Supersede the `CR-006` *visual* layer only (behaviour, dial mapping, and keyboard semantics retained). Source reference: `skeuomorphic_control_surface_reference_v2.html` (light audio-hardware panel). Token **names** are kept; values flip to the light palette so every existing panel follows without rewiring:
+
+| Group | Token | `CR-006` value → `CR-008` value | Use |
+|---|---|---|---|
+| Color | `color.bg_canvas` | `#111418` → `#B5B5B5` | Panel surface (brushed light metal) |
+| Color | `color.surface_card` / `color.surface_elevated` | `#1A1F26`/`#242B35` → `#C9C9C9`/`#DCDCDC` | Raised cards / popups on the light panel |
+| Color | `color.text_primary` / `color.text_muted` | `#F1F5F9`/`#9CA8B8` → `#252525`/`#404040` | Ink on light metal (`≥ 4.5:1` vs canvas + card, test-gated) |
+| Color | `color.accent_primary` | `#38BDF8` → `#0B5563` | Dark cyan for text/focus on light (`≥ 4.5:1`); bright `#35E4D2` retained only as `color.led_cyan` decoration on dark bezels |
+| Color | `color.status_active` / `_warning` / `_danger` | emerald/amber/red brights → `#055C3F` / `#7C4A03` / `#9B111E` | Dark-on-light text/border variants (`≥ 4.5:1` text, `≥ 3.0:1` non-text vs canvas); bright forms only on dark pills/bezels |
+| Material | `color.raised_*` / `color.recessed_*` | `#EEEEEE→#999999` / `#858585→#D0D0D0` | Raised (cards, keys) vs recessed (tracks, wells) bevel pairs — painted as layered offset rects + highlight/shadow edge lines in `egui` (no CSS) |
+| Material | `color.power_red` | `#E20D2A` (desaturated grey-red when off) | Dial-centre power button; off state also changes its text label (Start/Stop) |
+
+Interaction invariants from the reference, now contractual: bezels/tracks/labels are **fixed** — only rotors/knobs move; rotary drag clamps `-135°..+135°`; every switch shows its state as **text** (`ON`/`OFF`) at the knob position; the power button's pressed state is exposed to AccessKit (`toggle` semantics), never color alone.
+
 ## Components
 
 | Component | Variants | States | Notes |
@@ -66,6 +82,9 @@ Explicitly excluded (reference-image elements rejected in `CR-006` Option B): ph
 | `StatusBanner` | `Info` (first-run), `Warning` (device lost / config recovered), `Error` (loop guard) | `visible`, `dismissed` | Wraps text cleanly; includes optional action button (`Retry` / `Dismiss`) |
 | `SuppressionDial` (`CR-006`) | `0–100%` circular dial, centre Start/Stop button | `drag`, `keyboard` (`±1%` / `±5%`), `disabled` (invalid routing) | Replaces the horizontal slider in `DspControlsCard`; value always mirrored as `%` text + `set_suppression_strength` call identical to the slider |
 | `ModeCard` (`CR-006`) | `Eco`, `Max`, `Bypass`, endpoint cards | `selected` (2 px border + text), `unselected`, `hover`, `focus`, `disabled` | Card rendering of existing selectors; selected state is text (`ON`/`BYPASSED`), never color alone |
+| `SkeuoToggle` (`CR-008`) | pill switch, `ON`/`OFF` text in track | `on` (knob right, cyan text on dark track), `off` (knob left), `hover`, `focus`, `disabled` | Bypass (header) + `Test Mic` (meters); click/`Space` toggles; AccessKit `toggle` info |
+| `SkeuoKey` (`CR-008`) | transport key | `default`, `selected` (cyan inner border + text), `hover`, `focus`, `disabled` | Header Start/Stop + Refresh; Eco/Max switch-bank cells reuse the key + LED dot |
+| `PowerButton` (`CR-008`) | red centre button on the rotary | `running` (saturated red), `off` (desaturated + `Start` label), `disabled` | SuppressionDial centre; same Start/Stop gating as `HeaderStatusBar` |
 
 ## Responsive & Window sizing rules
 

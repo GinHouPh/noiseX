@@ -111,6 +111,15 @@ Custom-painted `egui` widget (`panels/suppression_dial.rs`), no new dependency:
 - Every change calls `engine.set_suppression_strength(v)` only (atomic write in core — the widget itself stays allocation-free per frame beyond `egui`'s own shape allocation, and never runs when hidden to tray per `NFR-005`).
 - Unit-test the pure value↔angle mapping as a free function (`studio_dark_evolved.rs`) — no painter access needed.
 
+## Skeuomorphic widget pattern (`CR-008`)
+
+Custom-painted widgets live in `panels/skeuo.rs` (`toggle_switch`, `transport_key`, `status_led`) plus the repainted `suppression_dial.rs`. Rules, from the reference's interaction correction:
+
+- **Fixed chrome, moving rotor:** paint bezel/track/labels every frame; only the rotor indicator (and toggle knob) position changes with value. Never rotate labels or the whole widget.
+- **Materials without CSS:** raised = mid-grey fill + 1px light top/left edge + 1px dark bottom/right edge; recessed = inverse + dark track fill. Soft shadows are a single offset rect painted *before* the widget rect (no blur). Keep shape counts bounded — these widgets repaint at meter rate only while visible (`NFR-005` still binds).
+- **State is text:** toggle shows `ON`/`OFF` in its track, power shows Start/Stop, selected keys/cells show `ON` text — color/LED is redundant decoration on a dark bezel (`led_cyan` on `#252525`).
+- **Semantics:** toggles/power use `WidgetInfo::selected` / `checkbox`-style infos; rotary keeps the `CR-006` slider `WidgetInfo` + arrow-key handling. Disabled widgets paint desaturated and ignore clicks.
+
 ## Loading, error, and empty states
 
 | State | Pattern in `noisex-app` |

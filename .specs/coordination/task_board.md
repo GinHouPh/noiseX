@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-23T13:05:21Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-23T14:40:08Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -55,5 +55,6 @@ _Generated 2026-12-23T13:05:21Z by specs.sh status --write. Do not edit by hand.
 | TASK-024 | Document R2 hotkeys/auto-start in `README.md` and run Slice `S-004`/`S-005` demo (`demo_s004.ps1`) | done | TASK-023 |
 | TASK-025 | Studio Dark Evolved reskin — gradient canvas, circular Suppression dial, and Eco/Max/Bypass + endpoint cards (`CR-006`, `S-006`) | done | TASK-022 |
 | TASK-026 | Dependency hygiene — remove unused deps flagged by `cargo::unused_dependencies` (`CR-007` item 4) | done |  |
-| TASK-027 | v1.1.0 release candidate — version alignment, reproducible packaging script, and budget-verified artifacts (`CR-007` item 2) | todo | TASK-026 |
+| TASK-027 | v1.1.0 release candidate — version alignment, reproducible packaging script, and budget-verified artifacts (`CR-007` item 2) | done | TASK-026 |
+| TASK-028 | Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`) | todo | TASK-002, TASK-027 |
 <!-- END DERIVED -->

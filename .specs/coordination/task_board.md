@@ -25,7 +25,7 @@ updated: 2026-12-18
 ## Snapshot
 
 <!-- BEGIN DERIVED -->
-_Generated 2026-12-23T15:36:52Z by specs.sh status --write. Do not edit by hand._
+_Generated 2026-12-23T16:12:39Z by specs.sh status --write. Do not edit by hand._
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -57,5 +57,6 @@ _Generated 2026-12-23T15:36:52Z by specs.sh status --write. Do not edit by hand.
 | TASK-026 | Dependency hygiene — remove unused deps flagged by `cargo::unused_dependencies` (`CR-007` item 4) | done |  |
 | TASK-027 | v1.1.0 release candidate — version alignment, reproducible packaging script, and budget-verified artifacts (`CR-007` item 2) | done | TASK-026 |
 | TASK-028 | Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`) | done | TASK-002, TASK-027 |
-| TASK-029 | Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`, `S-007`) | todo | TASK-025 |
+| TASK-029 | Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`, `S-007`) | done | TASK-025 |
+| TASK-030 | Fix live render-callback channel-conversion underrun — mono↔stereo pop size mismatch (`UAT-02`/`UAT-03` defect) | todo | TASK-013 |
 <!-- END DERIVED -->

@@ -80,15 +80,18 @@ fn test_cr006_evolved_tokens_meet_wcag_aa_contrast() {
             "CR-006 WCAG AA violated for {label}: contrast {ratio:.2}:1 < 4.5:1"
         );
     }
-    // Dial arc endpoints are non-text indicators: >= 3.0:1 on the dial track surface.
+    // Header accent strip endpoints are non-text indicators: >= 3.0:1 on the card surface.
+    // CR-008: the bright CR-006 dial-arc colours now sit only on the dark bezel
+    // (covered in `skeuomorphic_surface.rs`); on the light panel the strip uses the
+    // dark accent/status variants asserted here.
     for (label, fg) in [
-        ("dial_arc_start", DesignTokens::DIAL_ARC_START),
-        ("dial_arc_end", DesignTokens::DIAL_ARC_END),
+        ("accent_primary", DesignTokens::ACCENT_PRIMARY),
+        ("status_active", DesignTokens::STATUS_ACTIVE),
     ] {
         let ratio = contrast_ratio(fg, DesignTokens::SURFACE_CARD);
         assert!(
             ratio >= 3.0,
-            "CR-006 non-text contrast violated for {label}: {ratio:.2}:1 < 3.0:1"
+            "CR-008 non-text contrast violated for {label}: {ratio:.2}:1 < 3.0:1"
         );
     }
     // Evolved geometry tokens.

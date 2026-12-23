@@ -105,7 +105,7 @@ Impact analysis:
 Options: A) Skeuomorphic reskin mapped to existing controls (Selected — human direction) | B) Keep shipped `CR-006` Studio Dark Evolved look | C) Literal 564×800 absolute-position replica (rejected: fixed layout vs `420×560` resizable window, decorative controls with no engine function)
 Recommended: Option A
 Decision: Approved by Human Project Owner on 2026-12-23 ("design reference is given lets implement with the reference")
-Outcome: Amendments applied with `TASK-029`; baseline `baseline/v1.5` to be tagged by the human on merge. `CONTRACT_CHANGE_APPLIED` for the `CR-006` visual supersession recorded here.
+Outcome: Applied 2026-12-23 with `TASK-029` (evidence `state/completed/TASK-029.md`; all canonical gates green); baseline `baseline/v1.5` to be tagged by the human. `CONTRACT_CHANGE_APPLIED` for the `CR-006` visual supersession recorded here. Human visual walkthrough vs the reference still pending.
 
 ---
 

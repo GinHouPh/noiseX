@@ -1,9 +1,8 @@
 use eframe::egui::{self, RichText};
 
 use crate::panels::header::is_any_running;
-use crate::panels::suppression_dial::{card_fill, card_stroke};
+use crate::panels::skeuo::{status_led, transport_key};
 use crate::strings;
-use crate::theme::DesignTokens;
 use noisex_core::{
     AppConfig, EngineError, EngineHandle, EngineTelemetrySnapshot, RoutingValidation,
 };
@@ -47,15 +46,11 @@ pub fn draw(
                             (strings::TOOLTIP_MAX, profile_card_label(profile, selected))
                         }
                     };
-                    let frame = egui::Frame::new()
-                        .fill(card_fill(selected))
-                        .stroke(card_stroke(selected))
-                        .corner_radius(DesignTokens::RADIUS_LG)
-                        .inner_margin(egui::Margin::same(8));
-                    let resp = frame.show(ui, |ui| {
-                        ui.selectable_label(selected, label).on_hover_text(tooltip)
-                    });
-                    if resp.inner.clicked() && !selected {
+                    // Switch-bank cell (`CR-008`): LED + cyan key border + `ON` text in the
+                    // label — selection is never color alone (`NFR-010`).
+                    status_led(ui, selected);
+                    let clicked = transport_key(ui, &label, selected, true, false, tooltip);
+                    if clicked && !selected {
                         engine.set_denoiser_profile(profile);
                         config.dsp.profile = profile;
                     }

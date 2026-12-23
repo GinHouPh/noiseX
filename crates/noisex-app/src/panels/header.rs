@@ -1,6 +1,7 @@
 use eframe::egui::{self, RichText, Stroke};
 
-use crate::panels::suppression_dial::{card_fill, card_stroke};
+use crate::panels::skeuo::{status_led, toggle_switch, transport_key};
+use crate::panels::suppression_dial::card_fill;
 use crate::strings;
 use crate::theme::{lerp_color, DesignTokens};
 use noisex_core::{
@@ -52,7 +53,7 @@ pub fn draw(
                 egui::pos2(x1 + 1.0, strip_rect.bottom()),
             ),
             0.0,
-            lerp_color(DesignTokens::DIAL_ARC_START, DesignTokens::DIAL_ARC_END, t),
+            lerp_color(DesignTokens::ACCENT_PRIMARY, DesignTokens::STATUS_ACTIVE, t),
         );
     }
 
@@ -67,10 +68,7 @@ pub fn draw(
             } else {
                 ("Stopped", DesignTokens::TEXT_MUTED)
             };
-            let (dot_rect, _) =
-                ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
-            ui.painter()
-                .circle_filled(dot_rect.center(), 5.0, dot_color);
+            status_led(ui, is_running);
             egui::Frame::new()
                 .fill(card_fill(is_running))
                 .stroke(Stroke::new(1.0, dot_color))
@@ -87,10 +85,14 @@ pub fn draw(
             };
             let start_enabled =
                 is_running || telemetry.routing_validation == RoutingValidation::Valid;
-            if ui
-                .add_enabled(start_enabled, egui::Button::new(start_label))
-                .clicked()
-            {
+            if transport_key(
+                ui,
+                start_label,
+                false,
+                start_enabled,
+                is_running,
+                start_label,
+            ) {
                 let res = if is_running {
                     engine.stop_engine()
                 } else {
@@ -103,21 +105,27 @@ pub fn draw(
 
             let bypassed = matches!(telemetry.outbound_tx.status, PipelineStatus::Bypassed)
                 || matches!(telemetry.inbound_rx.status, PipelineStatus::Bypassed);
-            let bypass_frame = egui::Frame::new()
-                .fill(card_fill(bypassed))
-                .stroke(card_stroke(bypassed))
-                .corner_radius(DesignTokens::RADIUS_LG)
-                .inner_margin(egui::Margin::same(6));
-            let bypass_resp = bypass_frame.show(ui, |ui| ui.button(bypass_card_label(bypassed)));
-            if bypass_resp.inner.clicked() {
-                if let Err(e) = engine.set_bypass(!bypassed) {
+            // Skeuomorphic pill toggle (`CR-008`): knob position + ON/OFF track text +
+            // bypass_card_label hover text — state is never conveyed by color alone.
+            let mut bypass_target = bypassed;
+            if toggle_switch(ui, &mut bypass_target, true, bypass_card_label(bypassed))
+                && bypass_target != bypassed
+            {
+                if let Err(e) = engine.set_bypass(bypass_target) {
                     if local_err.is_none() {
                         local_err = Some(e);
                     }
                 }
             }
 
-            if ui.button(strings::LABEL_REFRESH_DEVICES).clicked() {
+            if transport_key(
+                ui,
+                strings::LABEL_REFRESH_DEVICES,
+                false,
+                true,
+                false,
+                strings::LABEL_REFRESH_DEVICES,
+            ) {
                 if let Err(e) = engine.refresh_endpoints() {
                     if local_err.is_none() {
                         local_err = Some(e);

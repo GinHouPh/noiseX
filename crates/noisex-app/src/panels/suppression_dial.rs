@@ -1,6 +1,8 @@
-use eframe::egui::{self, Align2, Color32, FontId, Key, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Vec2};
 
-use crate::theme::{lerp_color, DesignTokens};
+use crate::panels::skeuo::power_button_state;
+use crate::strings;
+use crate::theme::DesignTokens;
 
 /// Dial sweep: -135° (value 0) .. +135° (value 1), 0° pointing up, clockwise positive.
 /// The bottom 90° is a dead zone clamped to the nearest end.
@@ -73,7 +75,6 @@ pub fn show(
     let size = Vec2::splat(104.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
     let centre = rect.center();
-    let radius = rect.width() / 2.0 - 12.0;
     let old_pct = *value_pct;
 
     // Drag / click on the dial sets the value from the pointer angle.
@@ -106,57 +107,105 @@ pub fn show(
     *value_pct = value_pct.clamp(0.0, 100.0);
     let changed = (*value_pct - old_pct).abs() > f32::EPSILON;
 
-    // Paint: track arc, gradient-filled value arc (sky -> emerald), knob.
+    // Paint (`CR-008` skeuomorphic rotary): fixed dark bezel + ticks, silver rotor whose
+    // indicator alone turns with the value, red power centre. The value↔angle mapping,
+    // drag and keyboard handling above are unchanged from `CR-006`.
     let painter = ui.painter();
-    let track_stroke = Stroke::new(9.0, DesignTokens::SURFACE_ELEVATED);
-    let steps = 48_u32;
-    for i in 0..steps {
-        let a0 = DIAL_MIN_DEG + (DIAL_MAX_DEG - DIAL_MIN_DEG) * (i as f32 / steps as f32);
-        let a1 = DIAL_MIN_DEG + (DIAL_MAX_DEG - DIAL_MIN_DEG) * ((i + 1) as f32 / steps as f32);
+    painter.circle_filled(
+        centre + Vec2::new(3.0, 4.0),
+        54.0,
+        Color32::from_rgba_unmultiplied(0, 0, 0, 70),
+    );
+    painter.circle_filled(centre, 52.0, DesignTokens::BEZEL_DARK);
+    // Bezel top-left highlight arc.
+    let hi = Color32::from_rgba_unmultiplied(255, 255, 255, 70);
+    for i in 0..14 {
+        let a0 = -170.0 + 10.0 * i as f32;
         painter.line_segment(
             [
-                polar_point(centre, radius, a0),
-                polar_point(centre, radius, a1),
+                polar_point(centre, 50.0, a0),
+                polar_point(centre, 50.0, a0 + 10.0),
             ],
-            track_stroke,
+            Stroke::new(2.0, hi),
         );
-        let frac = i as f32 / steps as f32;
-        if frac <= *value_pct / 100.0 {
-            let color = lerp_color(
-                DesignTokens::DIAL_ARC_START,
-                DesignTokens::DIAL_ARC_END,
-                frac,
-            );
-            painter.line_segment(
-                [
-                    polar_point(centre, radius, a0),
-                    polar_point(centre, radius, a1),
-                ],
-                Stroke::new(9.0, color),
-            );
-        }
     }
-    let knob = polar_point(centre, radius, value_to_angle_deg(*value_pct / 100.0));
-    painter.circle_filled(knob, 7.0, DesignTokens::TEXT_PRIMARY);
-    painter.circle_stroke(knob, 7.0, Stroke::new(2.0, DesignTokens::SURFACE_CARD));
-
-    // Centre Start/Stop button overlaid in the same rect (real Button: focus semantics free).
-    let centre_rect = Rect::from_center_size(centre, Vec2::new(66.0, 28.0));
-    let label_color = if centre_enabled {
-        DesignTokens::TEXT_PRIMARY
-    } else {
-        DesignTokens::TEXT_MUTED
-    };
-    let btn = ui.put(
-        centre_rect,
-        egui::Button::new(RichText::new(centre_label).color(label_color).small())
-            .corner_radius(DesignTokens::RADIUS_PILL),
+    // End + centre ticks on the fixed bezel.
+    for tick_deg in [DIAL_MIN_DEG, 0.0, DIAL_MAX_DEG] {
+        painter.circle_filled(
+            polar_point(centre, 47.5, tick_deg),
+            2.0,
+            Color32::from_rgb(0xAA, 0xAA, 0xAA),
+        );
+    }
+    // Rotor: layered silver discs + a single indicator toward the current angle.
+    painter.circle_filled(centre, 43.0, DesignTokens::ROTOR_MID);
+    painter.circle_filled(centre, 39.0, DesignTokens::ROTOR_LIGHT);
+    painter.circle_filled(
+        centre + Vec2::new(-11.0, -13.0),
+        9.0,
+        Color32::from_rgba_unmultiplied(255, 255, 255, 90),
     );
-    let centre_clicked = centre_enabled && btn.clicked();
+    painter.circle_stroke(
+        centre,
+        39.0,
+        Stroke::new(1.0, DesignTokens::SKEUO_SURFACE_LO),
+    );
+    let angle = value_to_angle_deg(*value_pct / 100.0);
+    painter.line_segment(
+        [
+            polar_point(centre, 27.0, angle),
+            polar_point(centre, 36.0, angle),
+        ],
+        Stroke::new(3.5, DesignTokens::TEXT_PRIMARY),
+    );
 
-    // Numeric readout under the centre button is the text equivalent of the arc.
-    ui.painter().text(
-        Pos2::new(centre.x, centre.y + 26.0),
+    // Centre power button (reference `.power`): saturated red while running,
+    // desaturated while stopped; the Start/Stop text lives in the widget label.
+    let running = centre_label == strings::LABEL_STOP_ENGINE;
+    let (power_label, power_fill) = power_button_state(running, centre_enabled);
+    painter.circle_filled(centre, 16.0, power_fill);
+    painter.circle_stroke(centre, 16.0, Stroke::new(1.0, DesignTokens::RECESSED_DARK));
+    let glyph = Color32::from_rgba_unmultiplied(255, 255, 255, 230);
+    for i in 0..28 {
+        let a0 = -50.0 + 10.0 * i as f32;
+        painter.line_segment(
+            [
+                polar_point(centre, 8.5, a0),
+                polar_point(centre, 8.5, a0 + 10.0),
+            ],
+            Stroke::new(2.0, glyph),
+        );
+    }
+    painter.line_segment(
+        [
+            Pos2::new(centre.x, centre.y - 11.5),
+            Pos2::new(centre.x, centre.y - 2.0),
+        ],
+        Stroke::new(2.5, glyph),
+    );
+    let centre_rect = Rect::from_center_size(centre, Vec2::new(36.0, 36.0));
+    let btn = ui.interact(
+        centre_rect,
+        ui.scope_id().with("dial-power"),
+        if centre_enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    let mut centre_clicked = centre_enabled && btn.clicked();
+    if centre_enabled && btn.has_focus() {
+        centre_clicked |= ui.input(|i| i.key_pressed(Key::Space) || i.key_pressed(Key::Enter));
+    }
+    btn.clone()
+        .on_hover_text(power_label.to_string())
+        .widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::Button, centre_enabled, running, power_label)
+        });
+
+    // Numeric readout below the power centre is the text equivalent of the rotor angle.
+    painter.text(
+        Pos2::new(centre.x, centre.y + 31.0),
         Align2::CENTER_CENTER,
         format!("{value_pct:.0}%"),
         FontId::monospace(DesignTokens::FONT_SIZE_BODY),

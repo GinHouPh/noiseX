@@ -1,5 +1,6 @@
 use eframe::egui::{self, RichText};
 
+use crate::panels::skeuo::toggle_switch;
 use crate::strings;
 use crate::theme::DesignTokens;
 use noisex_core::{
@@ -51,11 +52,17 @@ pub fn draw(
                     } else {
                         strings::LABEL_TEST_MIC.to_string()
                     };
-                    if ui.button(test_label).clicked() {
-                        let res = if monitor_active {
-                            engine.set_mic_monitor(false, None)
-                        } else {
+                    // Pill toggle (`CR-008`): knob + ON/OFF track text mirror the monitor
+                    // state; the adjacent label keeps the countdown wording (`US-008`).
+                    ui.label(test_label);
+                    let mut monitor_target = monitor_active;
+                    if toggle_switch(ui, &mut monitor_target, true, strings::LABEL_TEST_MIC)
+                        && monitor_target != monitor_active
+                    {
+                        let res = if monitor_target {
                             engine.set_mic_monitor(true, monitor_output.cloned())
+                        } else {
+                            engine.set_mic_monitor(false, None)
                         };
                         if let Err(e) = res {
                             local_err = Some(e);

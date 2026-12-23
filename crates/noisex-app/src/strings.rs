@@ -23,6 +23,8 @@ pub const TOOLTIP_MAX: &str =
 pub const LABEL_STRENGTH: &str = "Suppression Strength";
 /// Selected-card text marker (`CR-006`: selection is text, never color alone).
 pub const LABEL_CARD_ON: &str = "ON";
+/// Unselected toggle text marker (`CR-008`: switch state is text, never position/color alone).
+pub const LABEL_CARD_OFF: &str = "OFF";
 pub const LABEL_INPUT_LEVEL: &str = "Input Level (dBFS)";
 pub const LABEL_OUTPUT_LEVEL: &str = "Clean Output Level (dBFS)";
 pub const LABEL_NOISE_REMOVED: &str = "Noise Removed (dB)";

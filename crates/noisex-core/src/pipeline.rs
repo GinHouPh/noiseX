@@ -617,4 +617,68 @@ mod tests {
         let stopped = handle.read_telemetry_snapshot();
         assert_eq!(stopped.outbound_tx.status, PipelineStatus::Stopped);
     }
+
+    // --- TASK-030: render-callback channel-conversion pop sizes (live UAT defect) ---
+
+    #[test]
+    fn test_render_pop_mono_to_stereo_consumes_full_frames() {
+        let (mut producer, mut consumer, _telemetry) = create_spsc_audio_ring(8192, 2, 240);
+        let mut stereo = Vec::with_capacity(480 * 2);
+        for f in 0..480 {
+            let v = f as f32 / 480.0;
+            stereo.push(v);
+            stereo.push(v);
+        }
+        assert_eq!(producer.push_interleaved(&stereo), 960);
+        let mut data = vec![0.0_f32; 480 * 2];
+        let mut scratch = vec![0.0_f32; 8192];
+        let written = pop_render_samples(&mut consumer, &mut data, 1, 2, &mut scratch);
+        assert_eq!(written, 960);
+        assert_eq!(
+            consumer.available_frames(),
+            0,
+            "mono->stereo render pop must consume the full stereo ring contents"
+        );
+        for f in 0..480 {
+            let v = f as f32 / 480.0;
+            assert!((data[f * 2] - v).abs() < 1.0e-6);
+            assert!((data[f * 2 + 1] - v).abs() < 1.0e-6);
+        }
+    }
+
+    #[test]
+    fn test_render_pop_stereo_to_mono_consumes_exact_frames() {
+        let (mut producer, mut consumer, _telemetry) = create_spsc_audio_ring(8192, 1, 240);
+        let mono: Vec<f32> = (0..480).map(|f| f as f32 / 480.0).collect();
+        assert_eq!(producer.push_interleaved(&mono), 480);
+        let mut data = vec![0.0_f32; 480];
+        let mut scratch = vec![0.0_f32; 8192];
+        let written = pop_render_samples(&mut consumer, &mut data, 2, 1, &mut scratch);
+        assert_eq!(written, 480);
+        assert_eq!(
+            consumer.available_frames(),
+            0,
+            "stereo->mono render pop must consume exactly the mono ring contents"
+        );
+        for f in 0..480 {
+            assert!((data[f] - f as f32 / 480.0).abs() < 1.0e-6);
+        }
+    }
+
+    #[test]
+    fn test_render_pop_equal_channels_passthrough() {
+        let (mut producer, mut consumer, _telemetry) = create_spsc_audio_ring(8192, 2, 240);
+        let mut stereo = Vec::with_capacity(480 * 2);
+        for f in 0..480 {
+            stereo.push(f as f32 / 1000.0);
+            stereo.push(-(f as f32) / 1000.0);
+        }
+        assert_eq!(producer.push_interleaved(&stereo), 960);
+        let mut data = vec![0.0_f32; 480 * 2];
+        let mut scratch = vec![0.0_f32; 8192];
+        let written = pop_render_samples(&mut consumer, &mut data, 2, 2, &mut scratch);
+        assert_eq!(written, 960);
+        assert_eq!(consumer.available_frames(), 0);
+        assert_eq!(data, stereo);
+    }
 }

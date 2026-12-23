@@ -18,8 +18,8 @@ fn dependencies_section(manifest: &str) -> &str {
 
 #[test]
 fn test_no_unused_declared_dependencies_in_noisex_dsp() {
-    let manifest =
-        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).expect("read Cargo.toml");
+    let manifest = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+        .expect("read Cargo.toml");
     let section = dependencies_section(&manifest);
     assert!(
         !section.lines().any(|line| line.trim().starts_with("thiserror")),

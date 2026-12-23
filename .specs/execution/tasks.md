@@ -594,6 +594,27 @@ updated: 2026-12-18
 
 ---
 
+### TASK-028: Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`)
+**Slice:** S-000   **Lane:** workspace-infra   **Complexity:** XS
+**Governs:** `NFR-012` · `TASK-002` (CI deliverable)
+**Objective:** De-flake GitHub Actions Stage 7 ("Release binary size and cold startup smoke"): the measured `noisex-cli devices` run includes first-execution page-cache warming of a freshly linked binary on a cold shared runner, which is not what `NFR-012` (engine/window init budget) measures. Add one discarded warm-up run, then measure up to two runs and require the minimum < 800 ms (budget unchanged), logging every timing. Local budgets and all other stages untouched; no Rust code changes.
+**Depends on:** TASK-002, TASK-027
+**Required capabilities:** devops
+**Execution mode:** ai_executable
+**Spec refs:** `domain/nfr.md` (`NFR-012`) · `.github/workflows/ci.yml` (Stage 7)
+**Context pack:** Flake evidence: CI run `51339405476` (chore(specs) after TASK-026) failed with cold init `1388 ms > 800 ms` while the identical tree passed in run `51339343888` ~40 minutes earlier; local runs are consistently far below budget. The fix stays inside the workflow.
+**Scope boundary:**
+  - INCLUDED: `.github/workflows/ci.yml`
+  - EXCLUDED: `crates/**`, `scripts/**`, `.specs/**` (except own `state/completed/TASK-028.md` evidence and coordination bookkeeping)
+**Tests first:** failing CI run `51339405476` recorded pre-implementation (Stage 7 cold init 1388 ms). The modified Stage 7 asserts: one discarded warm-up run, then min-of-2 measured runs < 800 ms with all timings logged; stage still fails when both measured runs exceed budget.
+**Verification target:** canonical gates + CI run green on the merge commit with Stage 7 logs showing warm-up + two measured timings.
+**Done when:** Stage 7 logs warm-up + two measured timings and enforces min < 800 ms; CI green on `main`; `state/completed/TASK-028.md` written with run IDs.
+**Budget:** 0.5h active (`0.5–1h`, `85%` confidence)
+**Review required:** yes   **Risk:** low
+**Notes:** Keep the 800 ms budget — do not weaken `NFR-012`; only remove first-execution disk-cache noise from the measurement.
+
+---
+
 ## Task index
 
 | ID | Title | Slice | Lane | Complexity | Depends on |
@@ -625,5 +646,6 @@ updated: 2026-12-18
 | `TASK-025` | Studio Dark Evolved reskin — gradient canvas, circular Suppression dial & Eco/Max/Bypass + endpoint cards (`CR-006`) | `S-006` | `noisex-app` | `M` | `TASK-022` |
 | `TASK-026` | Dependency hygiene — remove unused deps flagged by `cargo::unused_dependencies` (`CR-007` item 4) | `S-000` | `workspace-infra` | `XS` | — |
 | `TASK-027` | v1.1.0 release candidate — version alignment, packaging script & budget-verified artifacts (`CR-007` item 2) | `S-006` | `workspace-infra` | `S` | `TASK-026` |
+| `TASK-028` | Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`) | `S-000` | `workspace-infra` | `XS` | `TASK-002`, `TASK-027` |
 
 *Status is not listed here. Run `bash .specs/tools/specs.sh status` or read the derived `coordination/task_board.md`.*

@@ -207,3 +207,28 @@ impl AdaptiveResampler {
         written_frames * ch
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// TASK-031: WASAPI ring fill sawtooths by a full 480-frame period every
+    /// callback period. Feeding that alternating fill (mean == target) must
+    /// not drive the drift estimate toward the ±5000 ppm clamps.
+    #[test]
+    fn test_pi_drift_damps_wasapi_fill_sawtooth() {
+        let mut pi = PiDriftController::new(720);
+        let mut max_after_warmup = 0.0_f32;
+        for step in 0..600 {
+            let fill = if step % 2 == 0 { 240.0 } else { 1200.0 };
+            pi.update_relative_ratio(fill);
+            if step >= 300 {
+                max_after_warmup = max_after_warmup.max(pi.drift_ppm().abs());
+            }
+        }
+        assert!(
+            max_after_warmup < 500.0,
+            "sawtooth-driven drift must stay < 500 ppm after warm-up, got {max_after_warmup}"
+        );
+    }
+}

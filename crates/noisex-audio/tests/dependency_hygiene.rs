@@ -8,8 +8,8 @@ use std::fs;
 
 #[test]
 fn test_noisex_dsp_is_dev_dependency_only_in_noisex_audio() {
-    let manifest =
-        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).expect("read Cargo.toml");
+    let manifest = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+        .expect("read Cargo.toml");
 
     let deps_start = manifest
         .find("[dependencies]")

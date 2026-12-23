@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use noisex_audio::{
     create_spsc_audio_ring, ActiveStreamHandle, AdaptiveResampler, AudioBackend, AudioEndpointInfo,
-    EndpointDirection, MmcssGuard, StreamOpenParams,
+    EndpointDirection, MmcssGuard, SpscAudioConsumer, StreamOpenParams,
 };
 use noisex_dsp::{
     downmix_to_mono, AtomicDspParams, DspChain, FRAME_SAMPLES_48K, INTERNAL_DSP_SAMPLE_RATE_HZ,
@@ -21,6 +21,37 @@ use crate::telemetry::LivePipelineTelemetry;
 
 /// Bounded device-sample staging per worker iteration (`8192` interleaved samples).
 const WORKER_SCRATCH_SAMPLES: usize = 8192;
+
+/// Pops one render period from the device-channel output ring into `data` (`TASK-030`).
+///
+/// The output ring always holds `out_channels`-interleaved device samples (the
+/// worker converts DSP→device before pushing), so every pop size must be
+/// expressed in device samples — never DSP samples. Returns how many samples
+/// of `data` were written (`0` with silence for exotic channel counts).
+fn pop_render_samples(
+    consumer: &mut SpscAudioConsumer,
+    data: &mut [f32],
+    dsp_channels: usize,
+    out_channels: usize,
+    scratch: &mut [f32],
+) -> usize {
+    if dsp_channels == out_channels {
+        consumer.pop_interleaved_or_silence(data)
+    } else if dsp_channels == 1 && out_channels == 2 {
+        // Ring holds stereo device frames: pop the full `frames * 2` samples.
+        let need = ((data.len() / 2) * 2).min(scratch.len());
+        let _ = consumer.pop_interleaved_or_silence(&mut scratch[..need]);
+        data[..need].copy_from_slice(&scratch[..need]);
+        data[need..].fill(0.0);
+        need
+    } else if dsp_channels == 2 && out_channels == 1 {
+        // Ring already holds downmixed mono device samples: pop them directly.
+        consumer.pop_interleaved_or_silence(data)
+    } else {
+        data.fill(0.0);
+        0
+    }
+}
 
 /// RAII handle owning one live `AudioPipeline` (`WF-001`): input/output OS streams + MMCSS worker thread.
 pub struct AudioPipelineHandle {
@@ -111,7 +142,7 @@ impl AudioPipeline {
             asio_channel_index: out_ref.asio_channel_index,
         };
 
-        const TARGET_MIDPOINT_FRAMES: usize = 240; // 5.0 ms @ 48 kHz (`CR-004`)
+        const TARGET_MIDPOINT_FRAMES: usize = 720; // 15.0 ms @ 48 kHz (`CR-004`, > 1 WASAPI period)
         let (mut in_producer, in_consumer, in_ring_telemetry) =
             create_spsc_audio_ring(8192, in_channels, TARGET_MIDPOINT_FRAMES);
         let (out_producer, mut out_consumer, out_ring_telemetry) =
@@ -147,30 +178,13 @@ impl AudioPipeline {
             .open_output_stream(
                 &out_params,
                 Box::new(move |data: &mut [f32], _channels: u16| {
-                    if out_channels == dsp_channels {
-                        let _ = out_consumer.pop_interleaved_or_silence(data);
-                    } else if dsp_channels == 1 && out_channels == 2 {
-                        let frames = data.len() / 2;
-                        let mono_len = frames.min(render_scratch.len());
-                        let _ = out_consumer
-                            .pop_interleaved_or_silence(&mut render_scratch[..mono_len]);
-                        for f in 0..mono_len {
-                            let v = render_scratch[f];
-                            data[f * 2] = v;
-                            data[f * 2 + 1] = v;
-                        }
-                        for s in &mut data[mono_len * 2..] {
-                            *s = 0.0;
-                        }
-                    } else if dsp_channels == 2 && out_channels == 1 {
-                        let frames = data.len();
-                        let stereo_len = (frames * 2).min(render_scratch.len());
-                        let _ = out_consumer
-                            .pop_interleaved_or_silence(&mut render_scratch[..stereo_len]);
-                        downmix_to_mono(&render_scratch[..stereo_len], 2, data);
-                    } else {
-                        data.fill(0.0);
-                    }
+                    let _ = pop_render_samples(
+                        &mut out_consumer,
+                        data,
+                        dsp_channels,
+                        out_channels,
+                        &mut render_scratch,
+                    );
                 }),
                 Box::new(move |_msg: String| {
                     err_telemetry_out.set_status(PipelineStatus::DegradedDeviceLost);
@@ -266,7 +280,7 @@ fn run_worker(
         INTERNAL_DSP_SAMPLE_RATE_HZ,
         dsp_channels,
         WORKER_SCRATCH_SAMPLES,
-        240,
+        720,
     )
     .expect("input adaptive resampler");
     let mut out_resampler = if out_sr != INTERNAL_DSP_SAMPLE_RATE_HZ {
@@ -276,7 +290,7 @@ fn run_worker(
                 out_sr,
                 dsp_channels,
                 WORKER_SCRATCH_SAMPLES * 2,
-                240,
+                720,
             )
             .expect("output adaptive resampler"),
         )
@@ -639,10 +653,10 @@ mod tests {
             0,
             "mono->stereo render pop must consume the full stereo ring contents"
         );
-        for f in 0..480 {
+        for (f, pair) in data.chunks_exact(2).enumerate() {
             let v = f as f32 / 480.0;
-            assert!((data[f * 2] - v).abs() < 1.0e-6);
-            assert!((data[f * 2 + 1] - v).abs() < 1.0e-6);
+            assert!((pair[0] - v).abs() < 1.0e-6);
+            assert!((pair[1] - v).abs() < 1.0e-6);
         }
     }
 
@@ -660,8 +674,8 @@ mod tests {
             0,
             "stereo->mono render pop must consume exactly the mono ring contents"
         );
-        for f in 0..480 {
-            assert!((data[f] - f as f32 / 480.0).abs() < 1.0e-6);
+        for (f, &s) in data.iter().enumerate() {
+            assert!((s - f as f32 / 480.0).abs() < 1.0e-6);
         }
     }
 

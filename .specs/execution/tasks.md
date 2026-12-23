@@ -637,6 +637,27 @@ updated: 2026-12-18
 
 ---
 
+### TASK-030: Fix live render-callback channel-conversion underrun — mono↔stereo pop size mismatch (`UAT-02`/`UAT-03` defect)
+**Slice:** S-002   **Lane:** noisex-core   **Complexity:** S
+**Governs:** `US-003` · `US-004` · `OBJ-002` · `DR-005` · `CR-004`
+**Objective:** Fix the real-device render path defect found by live VB-Cable UAT (2026-12-23, real `CpalAudioBackend`, release build): when DSP channel count differs from the output device, the render callback pops the wrong number of samples from the device-channel output ring — mono DSP → stereo device pops `frames` samples instead of `frames × 2` (and stereo DSP → mono device pops `frames × 2` instead of `frames`). The ring therefore saturates at capacity−240 frames, every worker push truncates and counts an XRun (~100/s), the `CR-004` PI controller pins at +5000 ppm, and telemetry latency reads ~196 ms instead of ~23 ms. Extract the conversion pop into a testable helper with correct per-branch sizes (equal channels pop direct; mono→stereo pops `frames × out_channels` then extracts channel 0; stereo→mono pops `frames` samples direct, the ring already holding mono device samples). Zero behavior change for equal-channel paths; no DSP, ring, or resampler changes.
+**Depends on:** TASK-013
+**Required capabilities:** rust, testing
+**Execution mode:** ai_executable
+**Spec refs:** `operations/release_plan.md` (`UAT-02`, `UAT-03`) · `domain/domain_rules.md` (`DR-005`) · `domain/nfr.md` (`NFR-001`, `NFR-002`)
+**Context pack:** Evidence: live harness on headset mic → CABLE Input showed `out_xrun` +~100/s with `out_avail` pinned at 7952/8192 frames and drift at exactly +5000.0 ppm (the `MAX_DRIFT_RATIO_OFFSET` clamp), in both debug and release; `MockAudioBackend` cannot catch this because its render sink bypasses the pipeline callback's channel-conversion branch. Equal-channel (DualStereo→stereo) paths are unaffected and must stay byte-identical.
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-core/src/pipeline.rs`
+  - EXCLUDED: `crates/noisex-audio/**`, `crates/noisex-dsp/**`, `crates/noisex-app/**`, `crates/noisex-cli/**`, `Cargo.toml`, `.specs/**` (except own `state/completed/TASK-030.md` evidence)
+**Tests first:** in-module unit tests in `pipeline.rs` — `test_render_pop_mono_to_stereo_consumes_full_frames`, `test_render_pop_stereo_to_mono_consumes_exact_frames`, `test_render_pop_equal_channels_passthrough` (each pushes known frames into a real `SpscAudioRing` and asserts full consumption + sample placement; first two fail against the current callback logic).
+**Verification target:** `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && bash .specs/tools/specs.sh check --strict`, plus live VB-Cable re-verification (release, real backend): TX 6 s soak with output-XRun delta 0, drift within ±500 ppm, telemetry latency < 50 ms.
+**Done when:** New unit tests green; workspace gates green; live re-verification shows 0 output XRuns over the soak with sane drift/latency; `state/completed/TASK-030.md` written.
+**Budget:** 2h active (`1–3h`, `75%` confidence)
+**Review required:** yes   **Risk:** medium
+**Notes:** Defect fix found by first live-device UAT (VB-Cable installed 2026-12-23); no contract change. The 2-cable bidirectional sub-case of `UAT-03` remains human-blocked (second VB-Cable capture endpoint absent; detector groups all `VB-Audio Virtual Cable` names under `vb-cable-default`).
+
+---
+
 ## Task index
 
 | ID | Title | Slice | Lane | Complexity | Depends on |
@@ -670,5 +691,6 @@ updated: 2026-12-18
 | `TASK-027` | v1.1.0 release candidate — version alignment, packaging script & budget-verified artifacts (`CR-007` item 2) | `S-006` | `workspace-infra` | `S` | `TASK-026` |
 | `TASK-028` | Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`) | `S-000` | `workspace-infra` | `XS` | `TASK-002`, `TASK-027` |
 | `TASK-029` | Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`) | `S-007` | `noisex-app` | `M` | `TASK-025` |
+| `TASK-030` | Fix live render-callback channel-conversion underrun — mono↔stereo pop size mismatch (`UAT-02`/`UAT-03` defect) | `S-002` | `noisex-core` | `S` | `TASK-013` |
 
 *Status is not listed here. Run `bash .specs/tools/specs.sh status` or read the derived `coordination/task_board.md`.*

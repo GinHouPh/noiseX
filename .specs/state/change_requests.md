@@ -67,26 +67,26 @@ Outcome: Contract amendments applied 2026-12-22 (`design_system.md` Evolved toke
 
 ---
 
-## CR-007: Next improvements after M2 — v1.1.0 release cut, live-UAT closure, unsigned WiX MSI, dependency cleanup (DRAFT)
-Status: proposed
+## CR-007: Next improvements after M2 — v1.1.0 release cut, live-UAT closure, unsigned WiX MSI, dependency cleanup (PARTIALLY APPROVED)
+Status: partially-approved
 Class: scope (new follow-up tasks only; no frozen-contract change proposed yet)
 Proposed by: architect / `gm-20261218-132000`   Date: 2026-12-23   Raised from: M2 exit review (`MILESTONE-M2.md`)
-Change: Draft-only next-improvement plan (no contract, code, or baseline change until approved):
-  1. **Live VB-Cable UAT closure (human-led):** install VB-Cable (+ second cable), execute `release_plan.md` §2 UAT-01..05 on physical hardware incl. TASK-025 visual walkthrough vs `noisex-studio-dark-evolved-mockup.svg`; record results in `state/completed/TASK-026.md` evidence. Blocked on hardware/user session, not code.
-  2. **v1.1.0 release cut:** tag `v1.1.0`, rebuild portable ZIP (R2 hotkeys/auto-launch/reskin), publish GitHub Release from `demo_s004.ps1` evidence. Requires a Gate-G4-R2-style human sign-off (serial: after item 1 or explicit waiver).
-  3. **Unsigned WiX MSI installer:** per-user MSI (no admin) installing `noiseX.exe` + `noisex-cli.exe` with Start-menu entry and optional login-launch registration; code signing deferred until a certificate is procured (SmartScreen reputation noted). Winget manifest only after MSI exists and is signed/published.
-  4. **Dependency hygiene:** drop verified-unused deps (`thiserror` in `noisex-dsp`, `noisex-dsp` in `noisex-audio`) flagged by `cargo::unused_dependencies`; keep `cargo deny` clean.
+Change: Next-improvement plan (no frozen-contract change):
+  1. **Live VB-Cable UAT closure (human-led):** install VB-Cable (+ second cable), execute `release_plan.md` §2 UAT-01..05 on physical hardware incl. TASK-025 visual walkthrough vs `noisex-studio-dark-evolved-mockup.svg`; record results in the milestone/human-session notes. Blocked on hardware/user session, not code. NOT approved for task authoring yet — remains a pending human verification.
+  2. **v1.1.0 release cut:** align workspace version (`0.1.0` → `1.1.0`), add a reproducible packaging script (portable ZIP + SHA-256 + size budget), verify budgets via `demo_s004.ps1`; tag `v1.1.0` and publish the GitHub Release only after explicit human sign-off. APPROVED (implement + verify; publish gated).
+  3. **Unsigned WiX MSI installer:** per-user MSI (no admin) installing `noiseX.exe` + `noisex-cli.exe` with Start-menu entry and optional login-launch registration; code signing deferred until a certificate is procured (SmartScreen reputation noted). Winget manifest only after MSI exists and is signed/published. DEFERRED — WiX toolset not installed on the dev host; needs a toolset/signing decision before authoring.
+  4. **Dependency hygiene:** drop verified-unused deps (`thiserror` in `noisex-dsp`, `noisex-dsp` in `noisex-audio`) flagged by `cargo::unused_dependencies`; keep `cargo deny` clean. APPROVED.
 Why: M1+M2 shipped (`v1.0.0` + R2 features on `main`); remaining gaps are hardware UAT evidence, release packaging, and minor hygiene — in that order.
 Impact analysis:
   Requirements/stories: no new capability (`CAP-007`/`CAP-008` already delivered); items 1–2 close verification/release debt, item 3 is packaging only.
-  Slices and tasks: proposed follow-ups `TASK-026` (UAT evidence, human-led), `TASK-027` (release cut), `TASK-028` (WiX MSI), hygiene folded into TASK-027 — to be authored in `tasks.md` only on approval.
-  Contracts and ADRs: none changed by this draft.
-  Tests: item 1 is manual UAT record; item 3 needs install/uninstall smoke in CI.
-  Effort / schedule / risk: item 1 ~1h human session; item 2 ~1h; item 3 ~4–6h; item 4 ~0.5h. Risks: unsigned MSI SmartScreen friction (mitigate: keep portable ZIP primary).
+  Slices and tasks: `TASK-026` (item 4, hygiene) and `TASK-027` (item 2, RC build + packaging) authored in `tasks.md` 2026-12-23; item 1 stays human-led (no task), item 3 deferred (no task until toolset/signing decision).
+  Contracts and ADRs: none changed.
+  Tests: item 1 is manual UAT record; item 3 would need install/uninstall smoke in CI (not authored).
+  Effort / schedule / risk: item 1 ~1h human session; item 2 ~2h; item 3 ~4–6h; item 4 ~1h. Risks: unsigned MSI SmartScreen friction (mitigate: keep portable ZIP primary).
 Options: A) Approve items 1+2+4 now, WiX MSI after signing decision (Recommended) | B) Approve all incl. unsigned MSI immediately | C) Hold at current `main` (no release cut)
 Recommended: Option A
-Decision: pending Human Project Owner
-Outcome: Draft only — no contract, code, or baseline change yet.
+Decision: Partially approved 2026-12-23 by Human Project Owner (guided questions): items 2+4 approved for immediate implementation and automated verification; item 3 (WiX MSI) deferred pending WiX toolset/signing decision; item 1 (live UAT) remains human-led and is not authored as a task. GitHub Release publish for `v1.1.0` still requires explicit human sign-off after RC evidence.
+Outcome: In progress — `TASK-026` and `TASK-027` authored in `tasks.md`; implementation underway.
 
 ---
 

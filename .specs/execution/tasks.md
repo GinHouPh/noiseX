@@ -552,6 +552,48 @@ updated: 2026-12-18
 
 ---
 
+### TASK-026: Dependency hygiene — remove unused deps flagged by `cargo::unused_dependencies` (`CR-007` item 4)
+**Slice:** S-000   **Lane:** workspace-infra   **Complexity:** XS
+**Governs:** `CR-007` item 4
+**Objective:** Remove the two verified-unused dependency edges so `cargo check --workspace` emits zero `unused dependency` warnings with zero behavior change: (a) drop `thiserror` from `noisex-dsp` `[dependencies]` (zero usages in crate sources); (b) move `noisex-dsp` from `noisex-audio` `[dependencies]` to a new `[dev-dependencies]` section — its only use is the `#[cfg(test)]` crate-boundary assertion (`noisex_dsp::crate_boundary_id()` at `src/lib.rs:33`).
+**Depends on:** —
+**Required capabilities:** rust
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-007` item 4) · `implementation/infrastructure.md` §Project commands
+**Context pack:** Verified 2026-12-23 on `main`: `cargo check -j 2 --workspace` warns `unused dependency thiserror (crates/noisex-dsp/Cargo.toml:13)` and `unused dependency noisex-dsp (crates/noisex-audio/Cargo.toml:14)`; `noisex-audio` has no `[dev-dependencies]` section yet. `Cargo.lock` regeneration is a documented deviation (as in TASK-022).
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-dsp/Cargo.toml`, `crates/noisex-audio/Cargo.toml`, `crates/noisex-dsp/tests/dependency_hygiene.rs`, `crates/noisex-audio/tests/dependency_hygiene.rs`, `Cargo.lock`
+  - EXCLUDED: all other crate sources, `Cargo.toml` (workspace root), `.github/**`, `.specs/**` (except own `state/completed/TASK-026.md` evidence)
+**Tests first:** `crates/noisex-dsp/tests/dependency_hygiene.rs` — `test_no_unused_declared_dependencies_in_noisex_dsp` (asserts no `thiserror` line under `[dependencies]`; fails before the change); `crates/noisex-audio/tests/dependency_hygiene.rs` — `test_noisex_dsp_is_dev_dependency_only_in_noisex_audio` (asserts `noisex-dsp` absent from `[dependencies]` and present under `[dev-dependencies]`; fails before the change).
+**Verification target:** `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo deny check advisories bans licenses sources && bash .specs/tools/specs.sh check --strict`, plus `cargo check --workspace` reporting zero `unused dependency` warnings and `bash .specs/tools/specs.sh scope TASK-026 main` → scope OK.
+**Done when:** Both hygiene tests green; zero manifest warnings; all canonical gates pass; `state/completed/TASK-026.md` written.
+**Budget:** 1h active (`0.5–1.5h`, `80%` confidence)
+**Review required:** no   **Risk:** low
+**Notes:** Pure manifest change; no source edits; `cargo deny` must stay clean (licenses/bans unaffected; `thiserror` remains in `[workspace.dependencies]` for crates that use it).
+
+---
+
+### TASK-027: v1.1.0 release candidate — version alignment, reproducible packaging script, and budget-verified artifacts (`CR-007` item 2)
+**Slice:** S-006   **Lane:** workspace-infra   **Complexity:** S
+**Governs:** `CR-007` item 2
+**Objective:** Make the release cut reproducible and verified: (a) align workspace version `0.1.0` → `1.1.0` so crate metadata matches the release line (v1.0.0 shipped as `0.1.0`); (b) add `scripts/release/package_release.ps1` building the release binary set and portable ZIP `noiseX-v1.1.0-x86_64-pc-windows-msvc.zip` + SHA-256, asserting the exe size `< 25 MB`; (c) run `demo_s004.ps1` (Eco/Max RTF + latency + size budgets) against the RC build; (d) write evidence. Tagging `v1.1.0` and publishing the GitHub Release are explicitly OUT of scope — they require human sign-off (`CR-007` decision).
+**Depends on:** TASK-026
+**Required capabilities:** rust, testing, devops
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-007` item 2) · `operations/release_plan.md` · `implementation/infrastructure.md` §Project commands
+**Context pack:** The v1.0.0 ZIP was produced ad hoc (no script); workspace `[workspace.package] version = "0.1.0"` at `Cargo.toml:12`. Verified budgets at `demo_s004`: Eco RTF 0.0150 / 23 ms, Max RTF 0.0148 / 33 ms, `noiseX.exe` 13.88 MB. ZIP naming follows the v1.0.0 artifact (`noiseX-v1.0.0-x86_64-pc-windows-msvc.zip`). RC artifacts stay local (never committed).
+**Scope boundary:**
+  - INCLUDED: `Cargo.toml`, `Cargo.lock`, `scripts/release/package_release.ps1`, `crates/noisex-app/tests/release_readiness.rs`
+  - EXCLUDED: `crates/**` sources, `README.md`, `.github/**`, `.gitignore`, `.specs/**` (except own `state/completed/TASK-027.md` evidence)
+**Tests first:** `crates/noisex-app/tests/release_readiness.rs` — `test_workspace_version_matches_release_line_1_1` (asserts `env!("CARGO_PKG_VERSION")` starts with `1.1.`; fails at `0.1.0`), `test_release_packaging_script_exists_and_hashes_zip` (asserts `scripts/release/package_release.ps1` exists and references SHA-256 + the versioned ZIP name; fails before the script exists).
+**Verification target:** canonical gates + `pwsh -NoProfile -File scripts/release/package_release.ps1` (produces ZIP + SHA-256; size assertions pass) + `pwsh -NoProfile -File scripts/demos/demo_s004.ps1` → PASSED.
+**Done when:** Workspace version is `1.1.0`; the packaging script reproducibly emits the portable ZIP + SHA-256 with the exe-size budget asserted; `demo_s004.ps1` PASSED; `state/completed/TASK-027.md` written with artifact paths and hashes; `v1.1.0` tag + GitHub Release recorded as pending explicit human sign-off.
+**Budget:** 2h active (`1–3h`, `75%` confidence)
+**Review required:** yes   **Risk:** medium
+**Notes:** Publishing (tag push + GitHub Release + asset upload) is a separate human-approved step per `AGENTS.md` A2 gates. MSI/winget follow-ups are deferred with `CR-007` item 3.
+
+---
+
 ## Task index
 
 | ID | Title | Slice | Lane | Complexity | Depends on |
@@ -581,5 +623,7 @@ updated: 2026-12-18
 | `TASK-023` | Integrate Slice `S-004`/`S-005` hotkeys & login-launch E2E tests (`FLOW-006`) | `S-004`, `S-005` | `noisex-core` | `S` | `TASK-021`, `TASK-022` |
 | `TASK-024` | Document R2 hotkeys/auto-start in `README.md` & run Slice `S-004`/`S-005` demo (`demo_s004.ps1`) | `S-004`, `S-005` | `workspace-infra` | `S` | `TASK-023` |
 | `TASK-025` | Studio Dark Evolved reskin — gradient canvas, circular Suppression dial & Eco/Max/Bypass + endpoint cards (`CR-006`) | `S-006` | `noisex-app` | `M` | `TASK-022` |
+| `TASK-026` | Dependency hygiene — remove unused deps flagged by `cargo::unused_dependencies` (`CR-007` item 4) | `S-000` | `workspace-infra` | `XS` | — |
+| `TASK-027` | v1.1.0 release candidate — version alignment, packaging script & budget-verified artifacts (`CR-007` item 2) | `S-006` | `workspace-infra` | `S` | `TASK-026` |
 
 *Status is not listed here. Run `bash .specs/tools/specs.sh status` or read the derived `coordination/task_board.md`.*

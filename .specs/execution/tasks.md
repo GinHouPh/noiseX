@@ -658,6 +658,27 @@ updated: 2026-12-18
 
 ---
 
+### TASK-031: Damp live PI drift-loop oscillation — gain/smoothing retune for WASAPI fill sawtooth (`CR-004` follow-up)
+**Slice:** S-002   **Lane:** noisex-audio   **Complexity:** S
+**Governs:** `OBJ-002` · `CR-004` · `NFR-002`
+**Objective:** Stabilize the `PiDriftController` on real WASAPI devices: after `TASK-030`, live TX on VB-Cable runs 0-XRun but `drift_ppm` oscillates transiently toward the ±5000 ppm clamps because instantaneous ring fill sawtooths ±480 frames per 10 ms WASAPI period and `kp = 2.5e-5` turns ±120-frame wander into ±3000 ppm proportional swings. Retune smoothing/gains (keep the ±0.5% clamp and integral steady-state accuracy) so the simulated ±150 ppm convergence tests stay green AND live drift stays within ±500 ppm after a 3 s warm-up over a 15 s soak. No pipeline pop/logic changes beyond what the retune needs.
+**Depends on:** TASK-012, TASK-030
+**Required capabilities:** rust, testing
+**Execution mode:** ai_executable
+**Spec refs:** `domain/nfr.md` (`NFR-002`) · `operations/release_plan.md` (`UAT-03`)
+**Context pack:** Measured live 2026-12-23 (headset mic → CABLE Input, release): drift sequence −5000, −5000, +2731, +2300, −2637, … ppm at 1 s sampling with 0 XRuns; 200 ms fill-averaging alone (pipeline-side) did not measurably damp it, so the fix belongs in controller gains/smoothing in `resampler.rs`. Simulated `drift_stability` tests (exact-rate mock clocks) must remain green — they are the regression guard for steady-state accuracy.
+**Scope boundary:**
+  - INCLUDED: `crates/noisex-audio/src/resampler.rs`, `crates/noisex-core/src/pipeline.rs`
+  - EXCLUDED: `crates/noisex-dsp/**`, `crates/noisex-app/**`, `crates/noisex-cli/**`, `Cargo.toml`, `.specs/**` (except own `state/completed/TASK-031.md` evidence)
+**Tests first:** in-module `resampler.rs` tests — `test_pi_drift_damps_wasapi_fill_sawtooth` (feed fill alternating 240↔1200 frames every update for 600 steps; assert |drift| < 500 ppm after step 300 — fails at current gains), keep existing ±150 ppm convergence assertions green.
+**Verification target:** `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && bash .specs/tools/specs.sh check --strict`, plus live VB-Cable re-verification: 15 s TX soak, 0 XRuns, |drift_ppm| ≤ 500 after 3 s warm-up.
+**Done when:** Sawtooth unit test green; simulated drift suites green; live soak meets the drift bound with 0 XRuns; `state/completed/TASK-031.md` written.
+**Budget:** 2h active (`1–3h`, `65%` confidence)
+**Review required:** yes   **Risk:** medium
+**Notes:** Tuning task — prefer the smallest gain/smoothing change that satisfies both simulated and live criteria; do not weaken the ±0.5% clamp or `NFR-002` accuracy.
+
+---
+
 ## Task index
 
 | ID | Title | Slice | Lane | Complexity | Depends on |
@@ -692,5 +713,6 @@ updated: 2026-12-18
 | `TASK-028` | Stabilize flaky CI Stage 7 cold-start smoke — warm-up + min-of-2, budget unchanged (`NFR-012`) | `S-000` | `workspace-infra` | `XS` | `TASK-002`, `TASK-027` |
 | `TASK-029` | Skeuomorphic control-surface reskin — light metal panel, rotor rotary, toggles, switch-bank, transport keys (`CR-008`) | `S-007` | `noisex-app` | `M` | `TASK-025` |
 | `TASK-030` | Fix live render-callback channel-conversion underrun — mono↔stereo pop size mismatch (`UAT-02`/`UAT-03` defect) | `S-002` | `noisex-core` | `S` | `TASK-013` |
+| `TASK-031` | Damp live PI drift-loop oscillation — gain/smoothing retune for WASAPI fill sawtooth (`CR-004` follow-up) | `S-002` | `noisex-audio` | `S` | `TASK-012`, `TASK-030` |
 
 *Status is not listed here. Run `bash .specs/tools/specs.sh status` or read the derived `coordination/task_board.md`.*
